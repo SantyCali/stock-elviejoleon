@@ -702,19 +702,20 @@ export default function ProviderScreen({ route, navigation }) {
               <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>+ Categoría</Text>
             </Pressable>
 
-            {userRole === 'jefe' && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.outlineButton,
-                  showPink && styles.outlineButtonStock,
-                  orderDoneToday && styles.outlineButtonDone,
-                  pressed && (orderDoneToday ? styles.outlineButtonDonePressed : showPink ? styles.outlineButtonStockPressed : styles.outlineButtonPressed),
-                ]}
-                onPress={() => navigation.navigate('ProviderOrderHistory', { provider: currentProvider })}
-              >
-                <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Últimos 5 pedidos</Text>
-              </Pressable>
-            )}
+            {/* Consultar los últimos pedidos lo pueden hacer todos: sirve para
+                cargar el stock sabiendo qué se venía pidiendo. Crear el pedido
+                sigue siendo solo del jefe. */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.outlineButton,
+                showPink && styles.outlineButtonStock,
+                orderDoneToday && styles.outlineButtonDone,
+                pressed && (orderDoneToday ? styles.outlineButtonDonePressed : showPink ? styles.outlineButtonStockPressed : styles.outlineButtonPressed),
+              ]}
+              onPress={() => navigation.navigate('ProviderOrderHistory', { provider: currentProvider })}
+            >
+              <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Últimos 5 pedidos</Text>
+            </Pressable>
           </View>
         </View>
       </View>

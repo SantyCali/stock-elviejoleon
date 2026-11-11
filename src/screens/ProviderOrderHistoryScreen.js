@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,6 +10,11 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { deleteOrder, getRecentOrdersByProvider } from '../services/orderService';
+import {
+  getCachedUserProfile,
+  getCurrentUser,
+  subscribeUserProfile,
+} from '../services/authService';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
 
@@ -36,6 +41,16 @@ export default function ProviderOrderHistoryScreen({ route, navigation }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
+  const [userRole, setUserRole] = useState(() => getCachedUserProfile()?.role || null);
+
+  useEffect(() => {
+    const currentUser = getCurrentUser();
+    if (!currentUser) return;
+
+    return subscribeUserProfile(currentUser.uid, (profile) => {
+      setUserRole(profile?.role || null);
+    });
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -128,17 +143,21 @@ export default function ProviderOrderHistoryScreen({ route, navigation }) {
               )}
             </Pressable>
 
-            <Pressable
-              style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
-              onPress={() => confirmDelete(item)}
-              disabled={deletingId === item.id}
-            >
-              {deletingId === item.id ? (
-                <ActivityIndicator size={18} color="#fff" />
-              ) : (
-                <Ionicons name="trash-outline" size={18} color="#fff" />
-              )}
-            </Pressable>
+            {/* Borrar sigue siendo solo del jefe: hasta ahora esta pantalla
+                era de jefes y el botón no necesitaba control propio. */}
+            {userRole === 'jefe' && (
+              <Pressable
+                style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
+                onPress={() => confirmDelete(item)}
+                disabled={deletingId === item.id}
+              >
+                {deletingId === item.id ? (
+                  <ActivityIndicator size={18} color="#fff" />
+                ) : (
+                  <Ionicons name="trash-outline" size={18} color="#fff" />
+                )}
+              </Pressable>
+            )}
 
             <Pressable
               style={({ pressed }) => [styles.shareButton, pressed && styles.shareButtonPressed]}
