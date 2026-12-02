@@ -23,6 +23,7 @@ import EditNameScreen from '../screens/EditNameScreen';
 import StockHistoryScreen from '../screens/StockHistoryScreen';
 import EditStockScreen from '../screens/EditStockScreen';
 import PresenceScreen from '../screens/PresenceScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 
 import {
   getCurrentUser,
@@ -174,6 +175,11 @@ function AppStack({ navigation: drawerNav }) {
           component={PresenceScreen}
           options={{ title: 'Quién está en el negocio' }}
         />
+        <Stack.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{ title: 'Configuración' }}
+        />
     </Stack.Navigator>
   );
 }
@@ -293,6 +299,14 @@ function CustomDrawerContent(props) {
           >
             <Text style={styles.itemIcon}>🔑</Text>
             <Text style={styles.itemText}>Cambiar contraseña</Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+            onPress={() => goTo('Settings')}
+          >
+            <Text style={styles.itemIcon}>⚙️</Text>
+            <Text style={styles.itemText}>Configuración</Text>
           </Pressable>
 
           {isSanti && (

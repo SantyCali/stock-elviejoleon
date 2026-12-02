@@ -51,8 +51,22 @@ exports.sendActivityNotification = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'El mensaje no puede estar vacio.');
   }
 
-  return sendBroadcast(title, body, { type: 'activity' });
+  const kind = getActivityKind(request.data);
+  return sendBroadcast(title, body, { type: 'activity', kind }, kind);
 });
+
+// Las versiones viejas de la app no mandan el tipo de aviso: en ese caso se
+// saca del titulo, que siempre fue fijo para cada uno.
+function getActivityKind(data) {
+  const kind = String(data?.kind || '');
+  if (['stock_loaded', 'order_done', 'stock_edited'].includes(kind)) return kind;
+
+  const title = normalizeText(data?.title);
+  if (title === 'pedido terminado') return 'order_done';
+  if (title === 'stock cargado') return 'stock_loaded';
+  if (title === 'stock editado') return 'stock_edited';
+  return 'activity';
+}
 
 exports.notifyProductCreated = onDocumentCreated('products/{productId}', async (event) => {
   const product = event.data?.data();
@@ -61,10 +75,12 @@ exports.notifyProductCreated = onDocumentCreated('products/{productId}', async (
   const title = 'Nuevo articulo';
   const body = `${product.name} ya esta cargado en el stock.`;
 
-  return sendBroadcast(title, body, {
-    type: 'new_product',
-    productId: event.params.productId,
-  });
+  return sendBroadcast(
+    title,
+    body,
+    { type: 'new_product', productId: event.params.productId },
+    'new_product'
+  );
 });
 
 // ── Recordatorios de pedidos pendientes ──────────────────────────────────────
@@ -179,9 +195,12 @@ exports.remindPendingOrders = onSchedule(
         : `Faltan pedidos de: ${pending.join(', ')}.`;
 
     try {
-      const result = await sendBroadcast('🦁 El Viejo León — Pedidos pendientes', body, {
-        type: 'pending_orders',
-      });
+      const result = await sendBroadcast(
+        '🦁 El Viejo León — Pedidos pendientes',
+        body,
+        { type: 'pending_orders' },
+        'pending_orders'
+      );
       logger.info('Recordatorio enviado', { pending: pending.length, ...result });
     } catch (error) {
       logger.error('No se pudo enviar el recordatorio', error);
@@ -221,8 +240,8 @@ function wasReallyPresent(before) {
 async function getArrivalRecipients(arrivedUid, arrivedRole) {
   const users = await admin.firestore().collection('users').get();
 
-  const recipients = users.docs.filter((d) => {
-    if (!isExpoPushToken(d.data().pushToken)) return false;
+  const recipients = Array.from(getDeviceOwners(users.docs).values()).filter((d) => {
+    if (!wantsNotification(d.data(), 'arrival')) return false;
 
     // El duenio recibe todas las llegadas, incluida la suya propia.
     const isOwner = String(d.data().email || '').toLowerCase() === OWNER_EMAIL;
@@ -321,11 +340,58 @@ exports.resetPresenceOvernight = onSchedule(
   }
 );
 
-async function sendBroadcast(title, body, data = {}) {
-  const tokens = await getExpoPushTokens();
+// ── Preferencias de notificaciones ───────────────────────────────────────────
+//
+// Cada usuario elige en Configuracion que avisos recibir
+// (users/{uid}.notificationPrefs). Si falta un valor cuenta como prendido.
+// "all" apagado corta todo, incluidos los mensajes manuales y las llegadas;
+// los avisos sin perilla propia (stock cargado o editado) solo los corta "all".
+
+const PREF_BY_KIND = {
+  new_product: 'newProduct',
+  order_done: 'ordersDone',
+  pending_orders: 'pendingOrders',
+};
+
+function wantsNotification(userData, kind) {
+  const prefs = userData?.notificationPrefs || {};
+  if (prefs.all === false) return false;
+
+  const key = PREF_BY_KIND[kind];
+  return !key || prefs[key] !== false;
+}
+
+// Un mismo celular puede tener el token guardado en mas de una cuenta (alguien
+// que cerro sesion y entro con otra). El que manda es la ultima cuenta que lo
+// registro, que es la que esta usando el celular: si no, apagar un aviso desde
+// la cuenta nueva no serviria de nada porque la vieja lo seguiria pidiendo.
+function getDeviceOwners(userDocs) {
+  const byToken = new Map();
+
+  userDocs.forEach((d) => {
+    const token = d.data().pushToken;
+    if (!isExpoPushToken(token)) return;
+
+    const current = byToken.get(token);
+    const updatedAt = String(d.data().pushTokenUpdatedAt || '');
+    if (!current || updatedAt > String(current.data().pushTokenUpdatedAt || '')) {
+      byToken.set(token, d);
+    }
+  });
+
+  return byToken;
+}
+
+async function sendBroadcast(title, body, data = {}, kind = 'broadcast') {
+  const { tokens, total } = await getExpoPushTokens(kind);
+
+  if (total === 0) {
+    throw new HttpsError('failed-precondition', 'No hay dispositivos registrados.');
+  }
 
   if (tokens.length === 0) {
-    throw new HttpsError('failed-precondition', 'No hay dispositivos registrados.');
+    logger.info('Nadie quiere este aviso, no se envia', { kind, total });
+    return { sent: 0, errors: 0, muted: total };
   }
 
   const messages = tokens.map((token) => ({
@@ -347,17 +413,20 @@ async function sendBroadcast(title, body, data = {}) {
     errors += result.errors;
   }
 
-  logger.info('Push broadcast finished', { sent, errors });
-  return { sent, errors };
+  const muted = total - tokens.length;
+  logger.info('Push broadcast finished', { kind, sent, errors, muted });
+  return { sent, errors, muted };
 }
 
-async function getExpoPushTokens() {
+async function getExpoPushTokens(kind) {
   const snapshot = await admin.firestore().collection('users').get();
-  const tokens = snapshot.docs
-    .map((doc) => doc.data().pushToken)
-    .filter(isExpoPushToken);
+  const owners = getDeviceOwners(snapshot.docs);
 
-  return Array.from(new Set(tokens));
+  const tokens = Array.from(owners.entries())
+    .filter(([, d]) => wantsNotification(d.data(), kind))
+    .map(([token]) => token);
+
+  return { tokens, total: owners.size };
 }
 
 async function sendToTokens(tokens, title, body, data = {}) {

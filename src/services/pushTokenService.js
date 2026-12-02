@@ -92,10 +92,12 @@ export async function sendBroadcastNotification(title, body) {
   }
 }
 
-export async function sendActivityBroadcast(title, body) {
+// `kind` le dice al servidor qué tipo de aviso es, para no mandárselo a quien
+// lo tenga apagado en Configuración.
+export async function sendActivityBroadcast(title, body, kind) {
   try {
     const sendActivity = httpsCallable(functions, 'sendActivityNotification');
-    const result = await sendActivity({ title, body });
+    const result = await sendActivity({ title, body, kind });
     const data = result.data || {};
     return {
       sent: Number(data.sent || 0),

@@ -152,6 +152,16 @@ export async function updateUserName(uid, name) {
   return cleanName;
 }
 
+// Guarda solo las perillas que cambian; el merge deja intactas las demás.
+export async function updateNotificationPrefs(uid, changes) {
+  if (!uid) throw new Error('MISSING_UID');
+  await setDoc(
+    doc(db, 'users', uid),
+    { notificationPrefs: changes },
+    { merge: true }
+  );
+}
+
 export async function resetPassword(email) {
   const cleanEmail = String(email).trim().toLowerCase();
   if (!cleanEmail) throw new Error('MISSING_EMAIL');

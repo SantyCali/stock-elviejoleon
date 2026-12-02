@@ -4,9 +4,9 @@ function getActorName(profile, fallback = 'Alguien') {
   return String(profile?.name || profile?.username || fallback).trim() || fallback;
 }
 
-async function notifyActivity(title, body) {
+async function notifyActivity(title, body, kind) {
   try {
-    await sendActivityBroadcast(title, body);
+    await sendActivityBroadcast(title, body, kind);
   } catch (error) {
     console.log('No se pudo enviar la notificacion:', error);
   }
@@ -18,7 +18,8 @@ export function notifyStockLoaded({ profile, providerName }) {
 
   return notifyActivity(
     'Stock cargado',
-    `${actor} ya cargo el stock de ${cleanProviderName} :D`
+    `${actor} ya cargo el stock de ${cleanProviderName} :D`,
+    'stock_loaded'
   );
 }
 
@@ -28,7 +29,8 @@ export function notifyOrderFinished({ profile, providerName }) {
 
   return notifyActivity(
     'Pedido terminado',
-    `${actor} ya termino el pedido de ${cleanProviderName} :D`
+    `${actor} ya termino el pedido de ${cleanProviderName} :D`,
+    'order_done'
   );
 }
 
@@ -38,6 +40,7 @@ export function notifyStockEdited({ profile, providerName }) {
 
   return notifyActivity(
     'Stock editado',
-    `${actor} edito el stock de ${cleanProviderName}`
+    `${actor} edito el stock de ${cleanProviderName}`,
+    'stock_edited'
   );
 }
