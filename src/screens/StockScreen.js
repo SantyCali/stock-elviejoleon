@@ -32,6 +32,8 @@ import { getCurrentUser, getUserProfile } from '../services/authService';
 import { notifyStockLoaded } from '../services/activityNotificationService';
 import { markStockedLocally } from '../services/todayStatusService';
 import { invalidateOrderPrefill } from '../services/orderPrefillService';
+import { groupByCategory, useProviderSortOrder } from '../utils/providerOrder';
+import { CategoryHeader, FlowHeader, IconButton, ItemCard, PillButton, PreviewItemCard } from '../components/FlowUI';
 import { COLORS } from '../theme';
 
 // Persiste los valores HAY durante la sesión de la app, sobrevive a la navegación.
@@ -496,20 +498,13 @@ export default function StockScreen({ route, navigation }) {
 
   // ─── Grouped products ─────────────────────────────────────────────────────
 
-  const groupedProducts = useMemo(() => {
-    const groups = {};
-    products.forEach((product) => {
-      const category = product.category?.trim() || 'Sin categoría';
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(product);
-    });
-    return Object.keys(groups)
-      .sort((a, b) => a.localeCompare(b))
-      .map((category) => ({
-        category,
-        items: groups[category].sort((a, b) => a.name.localeCompare(b.name)),
-      }));
-  }, [products]);
+  // Orden armado a mano en "Ordenar" (lo nuevo va al final, alfabético).
+  const sortOrder = useProviderSortOrder(provider.id);
+
+  const groupedProducts = useMemo(
+    () => groupByCategory(products, sortOrder),
+    [products, sortOrder]
+  );
 
   const previewGroups = useMemo(() =>
     groupedProducts
@@ -521,26 +516,19 @@ export default function StockScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.headerArea}>
-        <Text style={styles.title}>Cargar stock</Text>
-        <View style={styles.providerChip}>
-          <Text style={styles.providerChipText}>{provider.name}</Text>
-        </View>
-        <Pressable
-          style={({ pressed }) => [styles.addProductBtn, pressed && styles.addProductBtnPressed]}
-          onPress={openAddModal}
-        >
-          <Ionicons name="add" size={22} color="#fff" />
-        </Pressable>
-      </View>
+      {/* Encabezado (diseño nuevo, como la maqueta) */}
+      <FlowHeader
+        icon="storefront"
+        title="Cargar stock"
+        subtitle="Completá el stock de cada producto"
+        providerName={provider.name}
+        style={styles.flowHeader}
+      />
 
-      <Pressable
-        style={({ pressed }) => [styles.clearButton, pressed && styles.clearButtonPressed]}
-        onPress={handleClearStock}
-      >
-        <Text style={styles.clearButtonText}>🗑  Borrar pedido</Text>
-      </Pressable>
+      <View style={styles.pillsRow}>
+        <PillButton icon="trash-outline" label="Borrar pedido" tone="danger" size="small" onPress={handleClearStock} />
+        <PillButton icon="add-circle-outline" label="Artículo" size="small" onPress={openAddModal} />
+      </View>
 
       {loading ? (
         <View style={styles.loaderBox}>
@@ -569,104 +557,59 @@ export default function StockScreen({ route, navigation }) {
           maxToRenderPerBatch={3}
           windowSize={7}
           renderItem={({ item, index: categoryIndex }) => (
-            <View style={styles.categoryCard}>
-
-              {/* Category header con lápiz */}
-              <View style={styles.categoryHeader}>
-                <View style={styles.categoryDot} />
-                <Text style={styles.categoryTitle}>{item.category}</Text>
-                <View style={styles.categoryCount}>
-                  <Text style={styles.categoryCountText}>{item.items.length}</Text>
-                </View>
-                <Pressable
-                  style={({ pressed }) => [styles.catEditBtn, pressed && styles.catEditBtnPressed]}
-                  onPress={() => openEditCat(item.category)}
-                >
-                  <Ionicons name="create-outline" size={16} color={COLORS.accent} />
-                </Pressable>
+            <View style={styles.categoryBlock}>
+              <CategoryHeader name={item.category} count={item.items.length}>
+                <IconButton icon="create-outline" color={COLORS.accent} onPress={() => openEditCat(item.category)} />
                 {derivedCategories.length > 1 && (
-                  <Pressable
-                    style={({ pressed }) => [styles.catEditBtn, pressed && styles.catEditBtnPressed]}
-                    onPress={() => openMoveCat(item.category)}
-                  >
-                    <Ionicons name="arrow-redo-outline" size={16} color={COLORS.textSecondary} />
-                  </Pressable>
+                  <IconButton icon="arrow-redo-outline" onPress={() => openMoveCat(item.category)} />
                 )}
-              </View>
+              </CategoryHeader>
 
-              {/* Productos con lápiz + tacho */}
               {item.items.map((product, productIndex) => (
-                <View
+                <ItemCard
                   key={product.id}
-                  style={[
-                    styles.productCard,
+                  name={product.name}
+                  chips={[{ label: 'HAY' }]}
+                  value={product.hay}
+                  onChangeValue={(value) => updateHay(product.id, value)}
+                  placeholder={
+                    item.category === groupedProducts[0]?.category && productIndex === 0
+                      ? 'Ej: 7 packs'
+                      : ''
+                  }
+                  multiline
+                  style={
                     categoryIndex === groupedProducts.length - 1 &&
-                    productIndex === item.items.length - 1 &&
-                    { marginBottom: insets.bottom + 220 },
-                  ]}
-                >
-
-                  {/* Fila nombre + botones */}
-                  <View style={styles.productTopRow}>
-                    <Text style={styles.productName}>{product.name}</Text>
-                    <View style={styles.productActions}>
-                      <Pressable
-                        style={({ pressed }) => [
-                          styles.actionBtn,
-                          pressed && styles.editBtnPressed,
-                        ]}
+                    productIndex === item.items.length - 1
+                      ? { marginBottom: insets.bottom + 220 }
+                      : null
+                  }
+                  actions={
+                    <>
+                      <IconButton
+                        icon="create-outline"
+                        color={COLORS.accent}
+                        tint={COLORS.accentLight}
                         onPress={() => openEditProd(product)}
                         disabled={deletingId === product.id}
-                      >
-                        <Ionicons name="create-outline" size={15} color={COLORS.accent} />
-                      </Pressable>
+                      />
                       {derivedCategories.length > 1 && (
-                        <Pressable
-                          style={({ pressed }) => [
-                            styles.actionBtn,
-                            pressed && styles.moveBtnPressed,
-                          ]}
+                        <IconButton
+                          icon="arrow-redo-outline"
                           onPress={() => openMoveProd(product)}
                           disabled={deletingId === product.id}
-                        >
-                          <Ionicons name="arrow-redo-outline" size={15} color={COLORS.textSecondary} />
-                        </Pressable>
+                        />
                       )}
-                      <Pressable
-                        style={({ pressed }) => [
-                          styles.actionBtn,
-                          pressed && styles.deleteBtnPressed,
-                        ]}
+                      <IconButton
+                        icon="trash-outline"
+                        color={COLORS.danger}
+                        tint="#FEF2F2"
                         onPress={() => confirmDeleteProduct(product)}
-                        disabled={deletingId === product.id}
-                      >
-                        {deletingId === product.id ? (
-                          <ActivityIndicator size={14} color={COLORS.danger} />
-                        ) : (
-                          <Ionicons name="trash-outline" size={15} color={COLORS.danger} />
-                        )}
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  <View style={styles.inputBlock}>
-                    <Text style={styles.inputLabel}>Hay</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder={
-                        item.category === groupedProducts[0]?.category && productIndex === 0
-                          ? 'Ej: 7 packs'
-                          : ''
-                      }
-                      placeholderTextColor={COLORS.textMuted}
-                      value={product.hay}
-                      onChangeText={(value) => updateHay(product.id, value)}
-                      underlineColorAndroid="transparent"
-                      multiline
-                      textAlignVertical="top"
-                    />
-                  </View>
-                </View>
+                        loading={deletingId === product.id}
+                      />
+                    </>
+                  }
+                />
               ))}
             </View>
           )}
@@ -1053,19 +996,16 @@ export default function StockScreen({ route, navigation }) {
         onRequestClose={closePreview}
       >
         <View style={[styles.container, { paddingTop: insets.top }]}>
-          <View style={styles.headerArea}>
-            <Pressable
-              onPress={closePreview}
-              style={styles.previewBackBtn}
-            >
-              <Ionicons name="chevron-back" size={20} color={COLORS.accent} />
-              <Text style={styles.previewBackText}>Volver</Text>
-            </Pressable>
-            <Text style={styles.title}>Vista previa</Text>
-            <View style={styles.providerChip}>
-              <Text style={styles.providerChipText}>{provider.name}</Text>
-            </View>
+          {/* Mismo diseño que Cargar stock */}
+          <View style={styles.previewTopRow}>
+            <PillButton icon="chevron-back" label="Volver" size="small" onPress={closePreview} />
           </View>
+          <FlowHeader
+            icon="eye"
+            title="Vista previa"
+            subtitle="Revisá el stock antes de guardarlo"
+            providerName={provider.name}
+          />
 
           <FlatList
             data={previewGroups}
@@ -1077,36 +1017,21 @@ export default function StockScreen({ route, navigation }) {
             maxToRenderPerBatch={4}
             windowSize={7}
             renderItem={({ item: group, index: groupIndex }) => (
-              <View style={styles.categoryCard}>
-                <View style={styles.categoryHeader}>
-                  <View style={styles.categoryDot} />
-                  <Text style={styles.categoryTitle}>{group.category}</Text>
-                  <View style={styles.categoryCount}>
-                    <Text style={styles.categoryCountText}>{group.items.length}</Text>
-                  </View>
-                </View>
+              <View style={styles.categoryBlock}>
+                <CategoryHeader name={group.category} count={group.items.length} />
                 {group.items.map((product, productIndex) => (
-                  <View
+                  <PreviewItemCard
                     key={product.id}
-                    style={[
-                      styles.previewRow,
+                    name={product.name}
+                    value={product.hay}
+                    onPressValue={() => openPreviewEdit(product)}
+                    style={
                       groupIndex === previewGroups.length - 1 &&
-                        productIndex === group.items.length - 1 &&
-                        { marginBottom: insets.bottom + 100 },
-                    ]}
-                  >
-                    <Text style={styles.previewName}>{product.name}</Text>
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.previewValueWrap,
-                        pressed && styles.previewValueWrapPressed,
-                      ]}
-                      onPress={() => openPreviewEdit(product)}
-                    >
-                      <Text style={styles.previewInput} numberOfLines={2}>{product.hay}</Text>
-                      <Ionicons name="create-outline" size={14} color={COLORS.accent} />
-                    </Pressable>
-                  </View>
+                      productIndex === group.items.length - 1
+                        ? { marginBottom: insets.bottom + 100 }
+                        : null
+                    }
+                  />
                 ))}
               </View>
             )}
@@ -1318,6 +1243,25 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 16,
+  },
+  // Diseño nuevo (FlowUI)
+  // La pantalla ya tiene su margen (container padding 16): acá no se suma otro.
+  pillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  categoryBlock: {
+    paddingTop: 10,
+  },
+  flowHeader: {
+    marginTop: -8,
+  },
+  previewTopRow: {
+    flexDirection: 'row',
+    marginBottom: 8,
   },
   categoryCard: {
     backgroundColor: COLORS.card,

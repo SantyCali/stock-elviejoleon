@@ -9,15 +9,24 @@ import DrawerNavigator from './DrawerNavigator';
 import { getUserProfile, observeAuthState } from '../services/authService';
 import { savePushToken } from '../services/pushTokenService';
 import { ensurePresenceTracking } from '../services/presenceService';
+import { startProvidersListener, subscribeProviders } from '../services/providerService';
+import { subscribeTodayStatus } from '../services/todayStatusService';
 import LoadingScreen from '../components/LoadingScreen';
 import { COLORS } from '../theme';
 
 const Stack = createNativeStackNavigator();
 
 // La pantalla de carga se ve como mínimo este tiempo, para que llegue a verse
-// al perro saltar a buscar la pelota aunque la sesión cargue al toque.
-const MIN_LOADING_MS = 2200;
+// al perro saltar a buscar la pelota aunque todo cargue al toque.
+const MIN_LOADING_MS = 1600;
+// Si la red no contesta, igual se entra a la app pasado este tiempo.
+const MAX_LOADING_MS = 10000;
 const FADE_OUT_MS = 350;
+
+// Cuánto llena la barra cada etapa. Llega al 100 % recién cuando está todo.
+const STEP_AUTH = 0.3;
+const STEP_PROVIDERS = 0.35;
+const STEP_STATUS = 0.25;
 
 function BackArrow({ navigation }) {
   return (
@@ -30,25 +39,94 @@ function BackArrow({ navigation }) {
 export default function AppNavigator() {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [providersOk, setProvidersOk] = useState(false);
+  const [statusOk, setStatusOk] = useState(false);
   const [minTimeDone, setMinTimeDone] = useState(false);
+  const [maxTimeDone, setMaxTimeDone] = useState(false);
+  const [loaderDone, setLoaderDone] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const loaderOpacity = useRef(new Animated.Value(1)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const shownProgress = useRef(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => setMinTimeDone(true), MIN_LOADING_MS);
-    return () => clearTimeout(timer);
+    const minTimer = setTimeout(() => setMinTimeDone(true), MIN_LOADING_MS);
+    const maxTimer = setTimeout(() => setMaxTimeDone(true), MAX_LOADING_MS);
+    return () => {
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+    };
   }, []);
 
-  // La app se arma atrás apenas se sabe si hay sesión; la pantalla de carga se
-  // desvanece encima recién cuando pasó el tiempo mínimo.
+  // Con sesión iniciada, los proveedores y el estado de hoy se empiezan a traer
+  // durante la pantalla de carga (antes recién al abrirse el Inicio). El Inicio
+  // los encuentra listos y aparece completo, sin la ruedita de "Cargando".
   useEffect(() => {
-    if (checkingAuth || !minTimeDone) return;
-    Animated.timing(loaderOpacity, {
-      toValue: 0,
-      duration: FADE_OUT_MS,
-      useNativeDriver: true,
-    }).start(() => setShowLoader(false));
-  }, [checkingAuth, minTimeDone, loaderOpacity]);
+    if (!user) return undefined;
+    startProvidersListener();
+    const unsubscribeProviders = subscribeProviders(
+      () => setProvidersOk(true),
+      () => setProvidersOk(true)
+    );
+    const unsubscribeStatus = subscribeTodayStatus(({ ready }) => {
+      if (ready) setStatusOk(true);
+    });
+    return () => {
+      unsubscribeProviders();
+      unsubscribeStatus();
+    };
+  }, [user]);
+
+  const allReady = !checkingAuth && (!user || (providersOk && statusOk));
+
+  // Meta de la barra según lo que ya llegó.
+  let target = 0;
+  if (!checkingAuth) target += STEP_AUTH;
+  if (!checkingAuth && !user) target = 1;
+  if (providersOk) target += STEP_PROVIDERS;
+  if (statusOk) target += STEP_STATUS;
+  if (allReady) target = 1;
+
+  // La barra va hacia la meta y, mientras espera la red, sigue avanzando de a
+  // poquito (sin pasarse) para que no parezca trabada.
+  useEffect(() => {
+    if (loaderDone) return undefined;
+    const goal = allReady && minTimeDone ? 1 : Math.min(target, 0.97);
+
+    const tick = setInterval(() => {
+      const creepLimit = Math.min(goal + 0.12, 0.95);
+      let next = shownProgress.current;
+      if (next < goal) next = Math.min(goal, next + 0.06);
+      else if (next < creepLimit && goal < 1) next += 0.004;
+      if (next === shownProgress.current) return;
+      shownProgress.current = next;
+      Animated.timing(progress, {
+        toValue: next,
+        duration: 120,
+        useNativeDriver: false,
+      }).start();
+    }, 120);
+
+    return () => clearInterval(tick);
+  }, [target, allReady, minTimeDone, loaderDone, progress]);
+
+  // Al 100 % (o pasado el tiempo máximo) la pantalla de carga se desvanece
+  // encima de la app, que ya está armada atrás.
+  useEffect(() => {
+    if (loaderDone || checkingAuth) return;
+    const finished = (allReady && minTimeDone) || maxTimeDone;
+    if (!finished) return;
+
+    setLoaderDone(true);
+    shownProgress.current = 1;
+    Animated.timing(progress, { toValue: 1, duration: 200, useNativeDriver: false }).start(() => {
+      Animated.timing(loaderOpacity, {
+        toValue: 0,
+        duration: FADE_OUT_MS,
+        useNativeDriver: true,
+      }).start(() => setShowLoader(false));
+    });
+  }, [allReady, minTimeDone, maxTimeDone, checkingAuth, loaderDone, progress, loaderOpacity]);
 
   useEffect(() => {
     const unsubscribe = observeAuthState((firebaseUser) => {
@@ -73,9 +151,9 @@ export default function AppNavigator() {
       {showLoader && (
         <Animated.View
           style={[StyleSheet.absoluteFill, { opacity: loaderOpacity }]}
-          pointerEvents={checkingAuth || !minTimeDone ? 'auto' : 'none'}
+          pointerEvents={loaderDone ? 'none' : 'auto'}
         >
-          <LoadingScreen />
+          <LoadingScreen progress={progress} />
         </Animated.View>
       )}
     </View>

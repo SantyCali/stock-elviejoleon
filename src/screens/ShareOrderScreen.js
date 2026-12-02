@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { groupByCategory, ORDER_ITEM_FIELDS, useProviderSortOrder } from '../utils/providerOrder';
 import { COLORS } from '../theme';
 
 const TIME_OPTS = {
@@ -69,22 +70,13 @@ export default function ShareOrderScreen({ route, navigation }) {
     navigation.navigate('Inicio');
   }
 
-  const groupedItems = useMemo(() => {
-    const groups = {};
-    (order.items || []).forEach((item) => {
-      const category = item.category?.trim() || 'Sin categoría';
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(item);
-    });
-    return Object.keys(groups)
-      .sort((a, b) => a.localeCompare(b))
-      .map((category) => ({
-        category,
-        items: groups[category].sort((a, b) =>
-          a.productName.localeCompare(b.productName)
-        ),
-      }));
-  }, [order]);
+  // El PDF y el texto de WhatsApp siguen el orden armado en "Ordenar".
+  const sortOrder = useProviderSortOrder(order.providerId);
+
+  const groupedItems = useMemo(
+    () => groupByCategory(order.items || [], sortOrder, ORDER_ITEM_FIELDS),
+    [order, sortOrder]
+  );
 
   const whatsappText = useMemo(() => {
     const lines = [];

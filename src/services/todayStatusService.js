@@ -1,4 +1,5 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../config/firebase';
 import { getTodayKey, getTodayStart } from '../utils/dates';
 
@@ -14,6 +15,7 @@ let failed = false;
 let unsubscribes = [];
 
 const listeners = new Set();
+const STORAGE_PREFIX = 'todayStatus:';
 
 function buildSnapshot() {
   return { ordered, stocked, ready };
@@ -51,13 +53,45 @@ function start() {
 
   let realOrders = new Set();
   let manualOrders = new Set();
+  let liveStocked = new Set();
   let ordersReady = false;
   let manualReady = false;
   let stocksReady = false;
+  let cached = null; // { ordered, stocked } guardado hoy en el celular
+
+  // La copia del día guardada en el celular: la pantalla de carga no espera a
+  // la red (que tarda segundos en la primera conexión) y Firestore la corrige
+  // apenas contesta. Es solo de hoy: la clave lleva la fecha.
+  AsyncStorage.getItem(`${STORAGE_PREFIX}${todayKey}`)
+    .then((text) => {
+      if (!text || dateKey !== todayKey) return;
+      const data = JSON.parse(text);
+      cached = { ordered: new Set(data.ordered || []), stocked: new Set(data.stocked || []) };
+      if (!allLiveReady()) refreshOrdered();
+    })
+    .catch(() => {});
+
+  function allLiveReady() {
+    return ordersReady && manualReady && stocksReady;
+  }
 
   function refreshOrdered() {
+    const live = allLiveReady();
     ordered = new Set([...realOrders, ...manualOrders]);
-    if (ordersReady && manualReady && stocksReady) ready = true;
+    stocked = liveStocked;
+
+    if (live) {
+      ready = true;
+      AsyncStorage.setItem(
+        `${STORAGE_PREFIX}${todayKey}`,
+        JSON.stringify({ ordered: [...ordered], stocked: [...stocked] })
+      ).catch(() => {});
+    } else if (cached) {
+      // Mientras Firestore no terminó, se suma lo guardado a lo que ya llegó.
+      ordered = new Set([...cached.ordered, ...ordered]);
+      stocked = new Set([...cached.stocked, ...stocked]);
+      ready = true;
+    }
     notify();
   }
 
@@ -96,7 +130,7 @@ function start() {
     onSnapshot(
       query(collection(db, 'stocks'), where('createdAt', '>=', todayStart)),
       (snapshot) => {
-        stocked = collectProviderIds(snapshot.docs);
+        liveStocked = collectProviderIds(snapshot.docs);
         stocksReady = true;
         refreshOrdered();
       },

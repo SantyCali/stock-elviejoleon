@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   query,
@@ -208,9 +209,26 @@ export async function renameCategory(providerId, oldCategory, newCategory) {
     ...productsSnapshot.docs.map((d) => updateDoc(d.ref, { category: cleanNew })),
     setDoc(newStandaloneRef, { providerId, name: cleanNew }, { merge: true }),
     deleteDoc(oldStandaloneRef).catch(() => {}),
+    keepCategoryPosition(providerId, oldCategory, cleanNew),
   ]);
 
   return cleanNew;
+}
+
+// Si la categoría tenía un lugar en el orden armado a mano, el nombre nuevo
+// queda en ese mismo lugar (si no, se iría al final de la lista).
+async function keepCategoryPosition(providerId, oldCategory, newCategory) {
+  try {
+    const providerRef = doc(db, 'providers', providerId);
+    const snapshot = await getDoc(providerRef);
+    const order = snapshot.data()?.categoryOrder;
+    if (!Array.isArray(order) || !order.includes(oldCategory)) return;
+    await updateDoc(providerRef, {
+      categoryOrder: order.map((name) => (name === oldCategory ? newCategory : name)),
+    });
+  } catch (error) {
+    console.log('No se pudo mantener el lugar de la categoría:', error);
+  }
 }
 
 export async function deleteCategoryByProvider(providerId, category) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme';
 
@@ -25,8 +25,25 @@ const DOG_DARK = '#8B5A2B';
 const DOG_LIGHT = '#E8BE8A';
 const BALL = '#EF4444';
 
-export default function LoadingScreen({ style }) {
+// `progress` (Animated.Value de 0 a 1) llena el piso como barra de carga.
+export default function LoadingScreen({ style, progress }) {
   const t = useRef(new Animated.Value(0)).current;
+  const fallbackProgress = useRef(new Animated.Value(0)).current;
+  const barProgress = progress || fallbackProgress;
+  const [percent, setPercent] = useState(0);
+
+  useEffect(() => {
+    const id = barProgress.addListener(({ value }) => {
+      setPercent(Math.round(Math.min(1, Math.max(0, value)) * 100));
+    });
+    return () => barProgress.removeListener(id);
+  }, [barProgress]);
+
+  const barWidth = barProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+    extrapolate: 'clamp',
+  });
   const step = useRef(new Animated.Value(0)).current;
   const wag = useRef(new Animated.Value(0)).current;
   const dots = useRef(new Animated.Value(0)).current;
@@ -147,7 +164,10 @@ export default function LoadingScreen({ style }) {
       <Text style={styles.title}>El Viejo León</Text>
 
       <View style={styles.scene}>
-        <View style={styles.ground} />
+        {/* El piso es la barra de carga */}
+        <View style={styles.ground}>
+          <Animated.View style={[styles.groundFill, { width: barWidth }]} />
+        </View>
 
         {/* Sombras */}
         <View style={[styles.shadow, { left: 24, width: 44 }]} />
@@ -239,6 +259,7 @@ export default function LoadingScreen({ style }) {
         <Animated.Text style={[styles.loadingText, { opacity: dotOpacity(0.1) }]}>.</Animated.Text>
         <Animated.Text style={[styles.loadingText, { opacity: dotOpacity(0.35) }]}>.</Animated.Text>
         <Animated.Text style={[styles.loadingText, { opacity: dotOpacity(0.6) }]}>.</Animated.Text>
+        <Text style={[styles.loadingText, styles.percentText]}>{percent}%</Text>
       </View>
     </View>
   );
@@ -288,9 +309,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: GROUND_Y,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#DDD5C4',
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#E5DDCC',
+    overflow: 'hidden',
+  },
+  groundFill: {
+    height: '100%',
+    borderRadius: 5,
+    backgroundColor: COLORS.accent,
+  },
+  percentText: {
+    marginLeft: 8,
+    color: COLORS.accentDark,
+    fontVariant: ['tabular-nums'],
   },
   shadow: {
     position: 'absolute',

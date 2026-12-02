@@ -5,7 +5,7 @@ import {
   getReactNativePersistence,
 } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCTu0d-iuKL-21Hk9n0_Giq9KKcB5zS1Rk',
@@ -28,6 +28,16 @@ try {
   auth = getAuth(app);
 }
 
-const db = getFirestore(app);
+// En React Native Firestore primero prueba una conexión de streaming que acá no
+// anda bien, espera y recién después cae a long polling: la primera respuesta
+// tardaba ~6 s y era lo que demoraba la pantalla de carga. Forzando long
+// polling se conecta directo.
+let db;
+try {
+  db = initializeFirestore(app, { experimentalForceLongPolling: true });
+} catch (error) {
+  // Ya estaba inicializado (por ejemplo, al recargar en desarrollo).
+  db = getFirestore(app);
+}
 
 export { app, auth, db };

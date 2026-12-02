@@ -52,10 +52,6 @@ export default function HomeScreen({ navigation }) {
   // ── Suscripciones en vivo (pintan de cache al instante) ─────────────────────
 
   useEffect(() => {
-    // Empieza a traer el catálogo apenas se abre la app, no cuando se toca un
-    // proveedor: así entrar a cualquiera ya no espera a la red.
-    warmProductsCache();
-
     const unsubscribeProviders = subscribeProviders(
       (data) => {
         setProviders(data);
@@ -104,9 +100,22 @@ export default function HomeScreen({ navigation }) {
   // Se traen de fondo los datos de pedido de los proveedores de hoy, que son
   // los que se van a tocar. Son ~5 KB cada uno y dan segundos de ventaja:
   // alcanza aunque se entre y se toque "Hacer pedido" de corrido.
+  //
+  // Igual que el catálogo completo de productos (~65 KB), se piden recién cuando
+  // el Inicio ya tiene lo suyo: antes salían todos juntos al abrir la app y
+  // competían con la carga de los proveedores, que tardaban segundos.
+  const homeLoaded = providersReady && statusReady;
+
   useEffect(() => {
+    if (!homeLoaded) return;
+    // Así entrar a cualquier proveedor ya no espera a la red.
+    warmProductsCache();
+  }, [homeLoaded]);
+
+  useEffect(() => {
+    if (!homeLoaded) return;
     providersToday.forEach((provider) => prefetchOrderPrefill(provider.id));
-  }, [providersToday]);
+  }, [providersToday, homeLoaded]);
 
   const todayStatus = useMemo(
     () =>

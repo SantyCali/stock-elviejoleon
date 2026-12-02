@@ -4,7 +4,6 @@ import {
   Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -16,10 +15,12 @@ import {
 import Toast from 'react-native-toast-message';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import BottomSheet from '../components/BottomSheet';
 import { subscribeProductsByProvider } from '../services/productService';
 import { updateStockSnapshot } from '../services/stockService';
 import { getCurrentUser, getUserProfile } from '../services/authService';
 import { notifyStockEdited } from '../services/activityNotificationService';
+import { groupByCategory, ORDER_ITEM_FIELDS, useProviderSortOrder } from '../utils/providerOrder';
 import { COLORS } from '../theme';
 
 function formatDate(createdAt) {
@@ -36,6 +37,7 @@ function formatDate(createdAt) {
 
 export default function EditStockScreen({ route, navigation }) {
   const { stock } = route.params;
+  // Para que "Guardar cambios" no quede pegado a la barra de gestos de Android.
   const insets = useSafeAreaInsets();
 
   const [items, setItems] = useState(() =>
@@ -49,8 +51,6 @@ export default function EditStockScreen({ route, navigation }) {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [addQuantity, setAddQuantity] = useState('');
 
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-
   useEffect(() => {
     const unsubscribe = subscribeProductsByProvider(stock.providerId, (products) => {
       setAllProducts(products);
@@ -58,46 +58,23 @@ export default function EditStockScreen({ route, navigation }) {
     return unsubscribe;
   }, [stock.providerId]);
 
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  // Tocar fuera: primero baja el teclado, recién después cierra el modal.
-  function handleOverlayPress() {
-    if (keyboardVisible) {
-      Keyboard.dismiss();
-      return;
-    }
-    setAddModalVisible(false);
-  }
-
   // Products not yet in the snapshot
   const availableProducts = useMemo(() => {
     const usedIds = new Set(items.map((i) => i.productId).filter(Boolean));
     return allProducts.filter((p) => !usedIds.has(p.id));
   }, [allProducts, items]);
 
-  // Items grouped by category for display
-  const groupedItems = useMemo(() => {
-    const groups = {};
-    for (const item of items) {
-      const cat = item.category || 'Sin categoría';
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push(item);
-    }
-    return Object.keys(groups)
-      .sort()
-      .map((cat) => ({ category: cat, products: groups[cat] }));
-  }, [items]);
+  // Agrupado por categoría, con el orden armado en "Ordenar".
+  const sortOrder = useProviderSortOrder(stock.providerId);
+
+  const groupedItems = useMemo(
+    () =>
+      groupByCategory(items, sortOrder, ORDER_ITEM_FIELDS).map((group) => ({
+        category: group.category,
+        products: group.items,
+      })),
+    [items, sortOrder]
+  );
 
   function updateItemHay(productId, value) {
     setItems((prev) =>
@@ -190,6 +167,15 @@ export default function EditStockScreen({ route, navigation }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
+        {/* Arriba de todo, para no tener que bajar hasta el final de la lista */}
+        <Pressable
+          style={({ pressed }) => [styles.addBtn, pressed && styles.addBtnPressed]}
+          onPress={openAddModal}
+        >
+          <Ionicons name="add-circle-outline" size={20} color="#BE185D" />
+          <Text style={styles.addBtnText}>Agregar producto</Text>
+        </Pressable>
+
         {groupedItems.map(({ category, products }) => (
           <View key={category} style={styles.group}>
             <Text style={styles.groupTitle}>{category}</Text>
@@ -222,21 +208,13 @@ export default function EditStockScreen({ route, navigation }) {
 
         {items.length === 0 && (
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyText}>No hay productos. Agregá uno abajo.</Text>
+            <Text style={styles.emptyText}>No hay productos. Agregá uno arriba.</Text>
           </View>
         )}
-
-        <Pressable
-          style={({ pressed }) => [styles.addBtn, pressed && styles.addBtnPressed]}
-          onPress={openAddModal}
-        >
-          <Ionicons name="add-circle-outline" size={20} color="#BE185D" />
-          <Text style={styles.addBtnText}>Agregar producto</Text>
-        </Pressable>
       </ScrollView>
 
       {/* Botón guardar */}
-      <View style={styles.saveContainer}>
+      <View style={[styles.saveContainer, { paddingBottom: 16 + insets.bottom }]}>
         <Pressable
           style={({ pressed }) => [
             styles.saveBtn,
@@ -257,27 +235,24 @@ export default function EditStockScreen({ route, navigation }) {
         </Pressable>
       </View>
 
-      {/* Modal agregar producto */}
-      <Modal
+      {/* Panel agregar producto: aparece abajo, se sube y baja con la manija y
+          se pone arriba del teclado al escribir la cantidad. */}
+      <BottomSheet
         visible={addModalVisible}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setAddModalVisible(false)}
+        onClose={() => setAddModalVisible(false)}
+        header={
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Agregar producto</Text>
+            <Pressable
+              style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
+              onPress={() => setAddModalVisible(false)}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={18} color={COLORS.textSecondary} />
+            </Pressable>
+          </View>
+        }
       >
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFillObject} onPress={handleOverlayPress} />
-          <View style={[styles.modalCard, { paddingBottom: 20 + insets.bottom }]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Agregar producto</Text>
-              <Pressable
-                style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
-                onPress={() => setAddModalVisible(false)}
-              >
-                <Ionicons name="close" size={18} color={COLORS.textSecondary} />
-              </Pressable>
-            </View>
-
             {availableProducts.length === 0 ? (
               <View style={styles.modalEmpty}>
                 <Ionicons name="checkmark-circle" size={32} color={COLORS.success} style={{ marginBottom: 8 }} />
@@ -287,10 +262,54 @@ export default function EditStockScreen({ route, navigation }) {
               </View>
             ) : (
               <>
-                <Text style={styles.modalLabel}>Seleccioná el producto</Text>
+                {/* El producto elegido, la cantidad y el botón van ARRIBA de
+                    todo: así el teclado nunca los tapa, y la lista queda abajo. */}
+                {selectedProduct ? (
+                  <View style={styles.selectedCard}>
+                    <View style={styles.selectedTop}>
+                      <Ionicons name="checkmark-circle" size={18} color="#BE185D" />
+                      <Text style={styles.selectedName} numberOfLines={1}>
+                        {selectedProduct.name}
+                      </Text>
+                    </View>
+                    <Text style={styles.modalLabel}>Cantidad (HAY)</Text>
+                    <View style={styles.quantityRow}>
+                      <TextInput
+                        style={styles.modalInput}
+                        value={addQuantity}
+                        onChangeText={setAddQuantity}
+                        placeholder="Ej: 5 packs"
+                        placeholderTextColor={COLORS.textMuted}
+                        autoFocus
+                        returnKeyType="done"
+                        onSubmitEditing={confirmAdd}
+                      />
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.modalConfirmBtn,
+                          !addQuantity.trim() && styles.modalConfirmBtnDisabled,
+                          pressed && !!addQuantity.trim() && styles.modalConfirmBtnPressed,
+                        ]}
+                        onPress={confirmAdd}
+                        disabled={!addQuantity.trim()}
+                      >
+                        <Text style={styles.modalConfirmBtnText}>Agregar</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={styles.pickHint}>
+                    Tocá un producto de la lista para cargarle la cantidad.
+                  </Text>
+                )}
+
+                <Text style={styles.modalLabel}>
+                  {selectedProduct ? 'Cambiar producto' : 'Seleccioná el producto'}
+                </Text>
                 <ScrollView
                   style={styles.productList}
                   showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
                 >
                   {availableProducts.map((p) => (
                     <Pressable
@@ -319,37 +338,9 @@ export default function EditStockScreen({ route, navigation }) {
                     </Pressable>
                   ))}
                 </ScrollView>
-
-                {!!selectedProduct && (
-                  <View style={styles.quantityRow}>
-                    <Text style={styles.modalLabel}>Cantidad (HAY)</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={addQuantity}
-                      onChangeText={setAddQuantity}
-                      placeholder="Ej: 5 packs"
-                      placeholderTextColor={COLORS.textMuted}
-                      autoFocus
-                    />
-                  </View>
-                )}
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.modalConfirmBtn,
-                    (!selectedProduct || !addQuantity.trim()) && styles.modalConfirmBtnDisabled,
-                    pressed && selectedProduct && !!addQuantity.trim() && styles.modalConfirmBtnPressed,
-                  ]}
-                  onPress={confirmAdd}
-                  disabled={!selectedProduct || !addQuantity.trim()}
-                >
-                  <Text style={styles.modalConfirmBtnText}>Agregar al stock</Text>
-                </Pressable>
               </>
             )}
-          </View>
-        </View>
-      </Modal>
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 }
@@ -489,7 +480,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderRadius: 12,
     paddingVertical: 12,
-    marginTop: 4,
+    marginBottom: 18,
   },
   addBtnPressed: { backgroundColor: '#FFF5FA' },
   addBtnText: {
@@ -501,7 +492,6 @@ const styles = StyleSheet.create({
   // Botón guardar
   saveContainer: {
     padding: 16,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 16,
     backgroundColor: COLORS.bg,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
@@ -527,19 +517,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: COLORS.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    maxHeight: '80%',
-  },
+  // Panel agregar producto
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -568,9 +546,34 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 8,
   },
+  // Ocupa lo que sobra del panel: se agranda al subirlo y se achica con el teclado.
   productList: {
-    maxHeight: 220,
-    marginBottom: 12,
+    flex: 1,
+  },
+  pickHint: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginBottom: 14,
+  },
+  selectedCard: {
+    backgroundColor: '#FFF5FA',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#F472B6',
+    padding: 12,
+    marginBottom: 14,
+  },
+  selectedTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  selectedName: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#BE185D',
   },
   productItem: {
     flexDirection: 'row',
@@ -599,9 +602,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textSecondary,
   },
-  quantityRow: { marginBottom: 16 },
+  quantityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   modalInput: {
-    backgroundColor: COLORS.cardAlt,
+    flex: 1,
+    backgroundColor: COLORS.card,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -612,10 +620,10 @@ const styles = StyleSheet.create({
   },
   modalConfirmBtn: {
     backgroundColor: '#F472B6',
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
     alignItems: 'center',
-    marginBottom: Platform.OS === 'ios' ? 20 : 4,
   },
   modalConfirmBtnPressed: { backgroundColor: '#EC4899' },
   modalConfirmBtnDisabled: { backgroundColor: COLORS.border },

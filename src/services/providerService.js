@@ -12,6 +12,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../config/firebase';
 
 function slugify(text) {
@@ -61,21 +62,97 @@ export function getCachedProviders() {
   return cachedProviders;
 }
 
-export function subscribeProviders(onData, onError) {
-  return onSnapshot(
+// ── Copia guardada en el celular ─────────────────────────────────────────────
+//
+// Firestore en React Native no guarda nada en disco, así que cada vez que se
+// abría la app los proveedores se bajaban de cero y tardaban. Ahora la última
+// lista queda en AsyncStorage: al abrir se muestra esa al toque y el listener
+// la reemplaza apenas llega la de Firestore.
+
+const STORAGE_KEY = 'providers:v1';
+let storedLoad = null;
+
+// Las fechas de Firestore (lastOrderedAt, etc.) no sobreviven a JSON: se
+// guardan en milisegundos y se rearman con toDate(), que es lo que usa la app.
+function serializeProviders(list) {
+  return JSON.stringify(list, function replacer(key, value) {
+    const raw = this[key];
+    if (raw && typeof raw.toMillis === 'function') return { __ts: raw.toMillis() };
+    return value;
+  });
+}
+
+function parseProviders(text) {
+  return JSON.parse(text, (_key, value) => {
+    if (value && typeof value === 'object' && typeof value.__ts === 'number') {
+      const ms = value.__ts;
+      return { toDate: () => new Date(ms), toMillis: () => ms, seconds: Math.floor(ms / 1000) };
+    }
+    return value;
+  });
+}
+
+export function loadStoredProviders() {
+  if (!storedLoad) {
+    storedLoad = AsyncStorage.getItem(STORAGE_KEY)
+      .then((text) => {
+        // Si Firestore ya contestó, lo de Firestore manda.
+        if (text && !cachedProviders) {
+          cachedProviders = parseProviders(text);
+          notifyProviders();
+        }
+        return cachedProviders;
+      })
+      .catch(() => cachedProviders);
+  }
+  return storedLoad;
+}
+
+// ── Listener compartido ──────────────────────────────────────────────────────
+//
+// Uno solo para toda la app y queda prendido: así se puede arrancar durante la
+// pantalla de carga y el Inicio lo encuentra ya cargado.
+
+const providerListeners = new Set();
+let unsubscribeProviders = null;
+
+function notifyProviders() {
+  providerListeners.forEach((listener) => listener.onData(cachedProviders));
+}
+
+export function startProvidersListener() {
+  loadStoredProviders();
+  if (unsubscribeProviders) return;
+
+  unsubscribeProviders = onSnapshot(
     collection(db, 'providers'),
     (snapshot) => {
       cachedProviders = snapshot.docs.map((docItem) => ({
         id: docItem.id,
         ...docItem.data(),
       }));
-      onData(cachedProviders);
+      notifyProviders();
+      AsyncStorage.setItem(STORAGE_KEY, serializeProviders(cachedProviders)).catch(() => {});
     },
     (error) => {
       console.log('Error escuchando proveedores:', error);
-      if (onError) onError(error);
+      // Se suelta (ej. permisos al cerrar sesión) para reconectar la próxima vez.
+      if (unsubscribeProviders) unsubscribeProviders();
+      unsubscribeProviders = null;
+      providerListeners.forEach((listener) => listener.onError?.(error));
     }
   );
+}
+
+export function subscribeProviders(onData, onError) {
+  const listener = { onData, onError };
+  providerListeners.add(listener);
+  startProvidersListener();
+  if (cachedProviders) onData(cachedProviders);
+
+  return () => {
+    providerListeners.delete(listener);
+  };
 }
 
 export async function createProvider({ name, days = [], frequency = 'semanal', alias = [] }) {
@@ -144,6 +221,25 @@ export async function updateProviderDetails(providerId, { name, days = [], frequ
     frequency: cleanFrequency,
     alias: cleanAlias,
   };
+}
+
+// Guarda el orden armado a mano en "Ordenar" (ver utils/providerOrder.js).
+// Se aplica al toque en este celular; el listener lo confirma y lo lleva a
+// los demás.
+export async function saveProviderSortOrder(providerId, { categoryOrder, productOrder }) {
+  if (!providerId) throw new Error('MISSING_PROVIDER_ID');
+
+  const changes = {
+    categoryOrder: categoryOrder.filter(Boolean),
+    productOrder: productOrder.filter(Boolean),
+  };
+
+  if (cachedProviders) {
+    cachedProviders = cachedProviders.map((p) => (p.id === providerId ? { ...p, ...changes } : p));
+    notifyProviders();
+  }
+
+  await updateDoc(doc(db, 'providers', providerId), changes);
 }
 
 export async function deleteProviderById(providerId) {

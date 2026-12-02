@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { groupByCategory, ORDER_ITEM_FIELDS, useProviderSortOrder } from '../utils/providerOrder';
 import { COLORS } from '../theme';
 
 function formatCreatedAt(createdAt) {
@@ -16,23 +17,13 @@ function formatCreatedAt(createdAt) {
 export default function OrderDetailScreen({ route }) {
   const order = route?.params?.order;
 
+  // Mismo orden que el proveedor tiene armado en "Ordenar".
+  const sortOrder = useProviderSortOrder(order?.providerId);
+
   const groupedItems = useMemo(() => {
     if (!order?.items?.length) return [];
-    const groups = {};
-    order.items.forEach((item) => {
-      const category = item.category?.trim() || 'Sin categoría';
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(item);
-    });
-    return Object.keys(groups)
-      .sort((a, b) => a.localeCompare(b))
-      .map((category) => ({
-        category,
-        items: groups[category].sort((a, b) =>
-          a.productName.localeCompare(b.productName)
-        ),
-      }));
-  }, [order]);
+    return groupByCategory(order.items, sortOrder, ORDER_ITEM_FIELDS);
+  }, [order, sortOrder]);
 
   if (!order) {
     return (

@@ -23,12 +23,19 @@ import { getCurrentUser, getUserProfile } from '../services/authService';
 import Toast from 'react-native-toast-message';
 import { notifyOrderFinished } from '../services/activityNotificationService';
 import { markOrderedLocally } from '../services/todayStatusService';
+import { groupByCategory, useProviderSortOrder } from '../utils/providerOrder';
+import { CategoryHeader, FlowHeader, ItemCard, PillButton, PreviewItemCard } from '../components/FlowUI';
 import { COLORS } from '../theme';
 
 const pedirCache = {};
 function getCachedPedir(providerId, productId) { return pedirCache[providerId]?.[productId] ?? ''; }
 function setCachedPedir(providerId, productId, value) { if (!pedirCache[providerId]) pedirCache[providerId] = {}; pedirCache[providerId][productId] = value; }
-function clearPedirCache(providerId) { delete pedirCache[providerId]; }
+function clearPedirCache(providerId) { delete pedirCache[providerId]; delete baseCache[providerId]; }
+
+// "Usar último pedido como base" aplicado: por artículo, qué había antes y qué
+// se puso. Sirve para deshacerlo con "Eliminar último pedido como base" y para
+// que el botón siga en rojo si se sale y se vuelve a entrar a la pantalla.
+const baseCache = {}; // { providerId: { productId: { before, applied } } }
 
 export default function NewOrderScreen({ route, navigation }) {
   const { provider } = route.params;
@@ -37,6 +44,7 @@ export default function NewOrderScreen({ route, navigation }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [baseActive, setBaseActive] = useState(() => !!baseCache[provider.id]);
   const [previewMode, setPreviewMode] = useState(false);
   const [editPreviewProduct, setEditPreviewProduct] = useState(null);
   const [editPreviewValue, setEditPreviewValue] = useState('');
@@ -134,17 +142,67 @@ export default function NewOrderScreen({ route, navigation }) {
     );
   }
 
-  function handleUseLastOrder() {
-    setProducts((prev) =>
-      prev.map((item) => {
-        const newValue =
-          item.ultimoPedido !== null && item.ultimoPedido !== undefined
-            ? String(item.ultimoPedido)
-            : item.pedirAhora;
-        setCachedPedir(provider.id, item.id, newValue);
-        return { ...item, pedirAhora: newValue };
-      })
+  // Antes de pisar lo escrito, se pregunta.
+  function confirmUseLastOrder() {
+    const withLastOrder = products.filter(
+      (item) => item.ultimoPedido !== null && item.ultimoPedido !== undefined
+    ).length;
+
+    if (withLastOrder === 0) {
+      Alert.alert('Sin pedido anterior', 'Todavía no hay un pedido anterior de este proveedor para usar como base.');
+      return;
+    }
+
+    Alert.alert(
+      '¿Usar el último pedido como base?',
+      `Se van a completar ${withLastOrder} artículo${withLastOrder !== 1 ? 's' : ''} con lo que se pidió la última vez. Lo que ya escribiste en esos artículos se reemplaza.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Usar', onPress: handleUseLastOrder },
+      ]
     );
+  }
+
+  function handleUseLastOrder() {
+    const applied = {};
+    const next = products.map((item) => {
+      if (item.ultimoPedido === null || item.ultimoPedido === undefined) return item;
+      const newValue = String(item.ultimoPedido);
+      applied[item.id] = { before: item.pedirAhora, applied: newValue };
+      setCachedPedir(provider.id, item.id, newValue);
+      return { ...item, pedirAhora: newValue };
+    });
+
+    baseCache[provider.id] = applied;
+    setProducts(next);
+    setBaseActive(true);
+  }
+
+  function confirmRemoveLastOrder() {
+    Alert.alert(
+      '¿Eliminar el último pedido como base?',
+      'Las cantidades que se completaron con el último pedido vuelven a como estaban antes. Lo que cambiaste a mano después se mantiene.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Eliminar', style: 'destructive', onPress: handleRemoveLastOrder },
+      ]
+    );
+  }
+
+  // Deshace "Usar último pedido como base". Solo se tocan los artículos que
+  // siguen con el valor que puso la base: si alguien lo cambió a mano, queda.
+  function handleRemoveLastOrder() {
+    const applied = baseCache[provider.id] || {};
+    const next = products.map((item) => {
+      const entry = applied[item.id];
+      if (!entry || item.pedirAhora !== entry.applied) return item;
+      setCachedPedir(provider.id, item.id, entry.before);
+      return { ...item, pedirAhora: entry.before };
+    });
+
+    delete baseCache[provider.id];
+    setProducts(next);
+    setBaseActive(false);
   }
 
   async function handleSaveOrder() {
@@ -236,20 +294,13 @@ export default function NewOrderScreen({ route, navigation }) {
     return String(item.ultimoPedido);
   }
 
-  const groupedProducts = useMemo(() => {
-    const groups = {};
-    products.forEach((product) => {
-      const category = product.category?.trim() || 'Sin categoría';
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(product);
-    });
-    return Object.keys(groups)
-      .sort((a, b) => a.localeCompare(b))
-      .map((category) => ({
-        category,
-        items: groups[category].sort((a, b) => a.name.localeCompare(b.name)),
-      }));
-  }, [products]);
+  // Orden armado a mano en "Ordenar" (lo nuevo va al final, alfabético).
+  const sortOrder = useProviderSortOrder(provider.id);
+
+  const groupedProducts = useMemo(
+    () => groupByCategory(products, sortOrder),
+    [products, sortOrder]
+  );
 
   const previewGroups = useMemo(() =>
     groupedProducts
@@ -280,20 +331,29 @@ export default function NewOrderScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <Text style={styles.title}>Nuevo pedido</Text>
-        <View style={styles.providerChip}>
-          <Text style={styles.providerChipText}>{provider.name}</Text>
-        </View>
-      </View>
+      {/* Encabezado (diseño nuevo, como la maqueta) */}
+      <FlowHeader
+        icon="cart"
+        title="Hacer pedido"
+        subtitle="Anotá cuánto pedir de cada producto"
+        providerName={provider.name}
+        style={styles.flowHeader}
+      />
 
       {!loading && (
-        <Pressable
-          style={({ pressed }) => [styles.baseButton, pressed && styles.baseButtonPressed]}
-          onPress={handleUseLastOrder}
-        >
-          <Text style={styles.baseButtonText}>♻️  Usar último pedido como base</Text>
-        </Pressable>
+        <View style={styles.pillsRow}>
+          {baseActive ? (
+            <PillButton
+              icon="close-circle-outline"
+              label="Eliminar último pedido como base"
+              tone="danger"
+              size="small"
+              onPress={confirmRemoveLastOrder}
+            />
+          ) : (
+            <PillButton icon="refresh" label="Usar último pedido como base" size="small" onPress={confirmUseLastOrder} />
+          )}
+        </View>
       )}
 
       {loading ? (
@@ -321,53 +381,31 @@ export default function NewOrderScreen({ route, navigation }) {
           maxToRenderPerBatch={3}
           windowSize={7}
           renderItem={({ item, index: categoryIndex }) => (
-            <View style={styles.categoryCard}>
-              <View style={styles.categoryHeader}>
-                <View style={styles.categoryDot} />
-                <Text style={styles.categoryTitle}>{item.category}</Text>
-              </View>
+            <View style={styles.categoryBlock}>
+              <CategoryHeader name={item.category} count={item.items.length} />
 
               {item.items.map((product, productIndex) => (
-                <View
+                <ItemCard
                   key={product.id}
-                  style={[
-                    styles.productCard,
-                    categoryIndex === groupedProducts.length - 1 &&
-                    productIndex === item.items.length - 1 &&
-                    { marginBottom: insets.bottom + 220 },
+                  name={product.name}
+                  chips={[
+                    { label: 'HAY', value: renderHay(product) },
+                    { label: 'ÚLTIMO', value: renderUltimoPedido(product), muted: true },
                   ]}
-                >
-                  <Text style={styles.productName}>{product.name}</Text>
-
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Hay</Text>
-                    <View style={styles.infoValueWrap}>
-                      <Text style={styles.infoValue}>{renderHay(product)}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Último pedido</Text>
-                    <View style={styles.infoValueWrap}>
-                      <Text style={styles.infoValue}>{renderUltimoPedido(product)}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.inputBlock}>
-                    <Text style={styles.inputLabel}>Pedir ahora</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder={
-                        item.category === groupedProducts[0]?.category && productIndex === 0
-                          ? 'Ej: 7 packs'
-                          : ''
-                      }
-                      placeholderTextColor={COLORS.textMuted}
-                      value={product.pedirAhora}
-                      onChangeText={(value) => updatePedirAhora(product.id, value)}
-                    />
-                  </View>
-                </View>
+                  value={product.pedirAhora}
+                  onChangeValue={(value) => updatePedirAhora(product.id, value)}
+                  placeholder={
+                    item.category === groupedProducts[0]?.category && productIndex === 0
+                      ? 'Pedir ahora. Ej: 7 packs'
+                      : ''
+                  }
+                  style={
+                    categoryIndex === groupedProducts.length - 1 &&
+                    productIndex === item.items.length - 1
+                      ? { marginBottom: insets.bottom + 220 }
+                      : null
+                  }
+                />
               ))}
             </View>
           )}
@@ -391,19 +429,16 @@ export default function NewOrderScreen({ route, navigation }) {
         onRequestClose={() => setPreviewMode(false)}
       >
         <View style={[styles.container, { paddingTop: insets.top }]}>
-          <View style={styles.headerArea}>
-            <Pressable
-              onPress={() => setPreviewMode(false)}
-              style={styles.previewBackBtn}
-            >
-              <Ionicons name="chevron-back" size={20} color={COLORS.accent} />
-              <Text style={styles.previewBackText}>Volver</Text>
-            </Pressable>
-            <Text style={styles.title}>Vista previa</Text>
-            <View style={styles.providerChip}>
-              <Text style={styles.providerChipText}>{provider.name}</Text>
-            </View>
+          {/* Mismo diseño que Hacer pedido */}
+          <View style={styles.previewTopRow}>
+            <PillButton icon="chevron-back" label="Volver" size="small" onPress={() => setPreviewMode(false)} />
           </View>
+          <FlowHeader
+            icon="eye"
+            title="Vista previa"
+            subtitle="Revisá el pedido antes de guardarlo"
+            providerName={provider.name}
+          />
 
           <FlatList
             data={previewGroups}
@@ -412,38 +447,26 @@ export default function NewOrderScreen({ route, navigation }) {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             renderItem={({ item: group, index: groupIndex }) => (
-              <View style={styles.categoryCard}>
-                <View style={styles.categoryHeader}>
-                  <View style={styles.categoryDot} />
-                  <Text style={styles.categoryTitle}>{group.category}</Text>
-                </View>
+              <View style={styles.categoryBlock}>
+                <CategoryHeader name={group.category} count={group.items.length} />
                 {group.items.map((product, productIndex) => (
-                  <View
+                  <PreviewItemCard
                     key={product.id}
-                    style={[
-                      styles.previewRow,
+                    name={product.name}
+                    chips={
+                      product.hay !== null && product.hay !== undefined
+                        ? [{ label: 'HAY', value: String(product.hay), muted: true }]
+                        : []
+                    }
+                    value={product.pedirAhora}
+                    onPressValue={() => openPreviewEdit(product)}
+                    style={
                       groupIndex === previewGroups.length - 1 &&
-                        productIndex === group.items.length - 1 &&
-                        { marginBottom: insets.bottom + 100 },
-                    ]}
-                  >
-                    <View style={styles.previewLeft}>
-                      <Text style={styles.previewName}>{product.name}</Text>
-                      {product.hay !== null && product.hay !== undefined && (
-                        <Text style={styles.previewHay}>Hay: {product.hay}</Text>
-                      )}
-                    </View>
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.previewValueWrap,
-                        pressed && styles.previewValueWrapPressed,
-                      ]}
-                      onPress={() => openPreviewEdit(product)}
-                    >
-                      <Text style={styles.previewInput} numberOfLines={2}>{product.pedirAhora}</Text>
-                      <Ionicons name="create-outline" size={14} color={COLORS.accent} />
-                    </Pressable>
-                  </View>
+                      productIndex === group.items.length - 1
+                        ? { marginBottom: insets.bottom + 100 }
+                        : null
+                    }
+                  />
                 ))}
               </View>
             )}
@@ -590,6 +613,25 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 16,
+  },
+  // Diseño nuevo (FlowUI)
+  // La pantalla ya tiene su margen (container padding 16): acá no se suma otro.
+  pillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  categoryBlock: {
+    paddingTop: 10,
+  },
+  flowHeader: {
+    marginTop: -8,
+  },
+  previewTopRow: {
+    flexDirection: 'row',
+    marginBottom: 8,
   },
   categoryCard: {
     backgroundColor: COLORS.card,

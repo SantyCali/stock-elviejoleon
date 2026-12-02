@@ -24,6 +24,7 @@ import StockHistoryScreen from '../screens/StockHistoryScreen';
 import EditStockScreen from '../screens/EditStockScreen';
 import PresenceScreen from '../screens/PresenceScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import ReorderScreen from '../screens/ReorderScreen';
 
 import {
   getCurrentUser,
@@ -46,6 +47,15 @@ function AppStack({ navigation: drawerNav }) {
       screenOptions={({ navigation }) => ({
         headerTitleAlign: 'center',
         contentStyle: { backgroundColor: COLORS.bg },
+        // En Android las pantallas entran deslizándose de costado como en
+        // iPhone (antes era un fundido desde abajo).
+        //
+        // OJO: no activar fullScreenGestureEnabled (volver atrás deslizando
+        // desde cualquier parte). Se probó y en iPhone un scroll súper rápido
+        // para abajo, que siempre se tuerce un poco de costado, empezaba a
+        // volver atrás (asomaba "Proveedor" arriba) en Cargar stock y Hacer
+        // pedido. Se deja el gesto normal de iPhone: desde el borde izquierdo.
+        animation: Platform.OS === 'android' ? 'slide_from_right' : 'default',
         headerStyle: { backgroundColor: COLORS.card },
         headerTitleStyle: { fontWeight: '800', color: COLORS.textPrimary },
         headerBackVisible: false,
@@ -115,12 +125,13 @@ function AppStack({ navigation: drawerNav }) {
         <Stack.Screen
           name="Stock"
           component={StockScreen}
-          options={{ title: 'Cargar stock' }}
+          // El título va en la tarjeta de la pantalla (diseño nuevo): arriba no se repite.
+          options={{ title: 'Cargar stock', headerTitle: '' }}
         />
         <Stack.Screen
           name="NewOrder"
           component={NewOrderScreen}
-          options={{ title: 'Nuevo pedido' }}
+          options={{ title: 'Hacer pedido', headerTitle: '' }}
         />
         <Stack.Screen
           name="OrderDetail"
@@ -179,6 +190,12 @@ function AppStack({ navigation: drawerNav }) {
           name="Settings"
           component={SettingsScreen}
           options={{ title: 'Configuración' }}
+        />
+        <Stack.Screen
+          name="Reorder"
+          component={ReorderScreen}
+          // Sin volver deslizando: el gesto competiría con arrastrar las filas.
+          options={{ title: 'Ordenar', gestureEnabled: false }}
         />
     </Stack.Navigator>
   );

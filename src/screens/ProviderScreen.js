@@ -33,6 +33,7 @@ import {
   getCurrentUser,
   subscribeUserProfile,
 } from '../services/authService';
+import { groupByCategory, sortCategoryNames, useProviderSortOrder } from '../utils/providerOrder';
 import { COLORS } from '../theme';
 
 const MAX_FONT_SCALE = 1.2;
@@ -593,26 +594,19 @@ export default function ProviderScreen({ route, navigation }) {
     }
   }
 
-  const groupedProducts = useMemo(() => {
-    const groups = {};
-    products.forEach((product) => {
-      const category = product.category?.trim() || 'Sin categoría';
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(product);
-    });
-    return Object.keys(groups)
-      .sort((a, b) => a.localeCompare(b))
-      .map((category) => ({
-        category,
-        items: groups[category].sort((a, b) => a.name.localeCompare(b.name)),
-      }));
-  }, [products]);
+  // Orden armado a mano en "Ordenar" (lo nuevo va al final, alfabético).
+  const sortOrder = useProviderSortOrder(currentProvider.id);
+
+  const groupedProducts = useMemo(
+    () => groupByCategory(products, sortOrder),
+    [products, sortOrder]
+  );
 
   const derivedCategories = useMemo(() => {
     const set = new Set(standaloneCategories);
     groupedProducts.forEach((g) => set.add(g.category));
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [groupedProducts, standaloneCategories]);
+    return sortCategoryNames(Array.from(set), sortOrder);
+  }, [groupedProducts, standaloneCategories, sortOrder]);
 
   const categoryRows = useMemo(() => {
     const productsByCategory = new Map(
@@ -716,6 +710,29 @@ export default function ProviderScreen({ route, navigation }) {
             >
               <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Últimos 5 pedidos</Text>
             </Pressable>
+
+            {/* Ordenar categorías y artículos arrastrando: solo el jefe. */}
+            {userRole === 'jefe' && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.outlineButton,
+                  showPink && styles.outlineButtonStock,
+                  orderDoneToday && styles.outlineButtonDone,
+                  pressed && (orderDoneToday ? styles.outlineButtonDonePressed : showPink ? styles.outlineButtonStockPressed : styles.outlineButtonPressed),
+                ]}
+                onPress={() =>
+                  navigation.navigate('Reorder', {
+                    provider: { id: currentProvider.id, name: currentProvider.name },
+                    groups: categoryRows.map((group) => ({
+                      category: group.category,
+                      items: group.items.map((item) => ({ id: item.id, name: item.name })),
+                    })),
+                  })
+                }
+              >
+                <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>≡ Ordenar</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </View>
