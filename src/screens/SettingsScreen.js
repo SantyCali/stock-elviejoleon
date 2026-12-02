@@ -7,7 +7,7 @@ import {
   subscribeUserProfile,
   updateNotificationPrefs,
 } from '../services/authService';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 // Las preferencias viven en el perfil del usuario (users/{uid}.notificationPrefs)
 // porque los avisos los manda el servidor: es el que tiene que saber a quién no
@@ -135,7 +135,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flex: { flex: 1, backgroundColor: COLORS.bg },
   container: { padding: 18, paddingBottom: 40 },
 
@@ -202,4 +202,4 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginHorizontal: 4,
   },
-});
+}));

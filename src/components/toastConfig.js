@@ -1,13 +1,13 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme';
+import { COLORS, themed, createThemedStyles } from '../theme';
 
-const VARIANTS = {
-  success: { icon: 'checkmark-circle', iconColor: COLORS.success, bg: '#ECFDF5', border: '#A7F3D0' },
-  error: { icon: 'close-circle', iconColor: COLORS.danger, bg: '#FEF2F2', border: '#FECACA' },
-  info: { icon: 'information-circle', iconColor: COLORS.accent, bg: COLORS.accentLight, border: '#FDE68A' },
-};
+const VARIANTS = themed(() => ({
+  success: { icon: 'checkmark-circle', iconColor: COLORS.success, bg: COLORS.successBg, border: COLORS.successBorder },
+  error: { icon: 'close-circle', iconColor: COLORS.danger, bg: COLORS.dangerBg, border: COLORS.dangerBorder },
+  info: { icon: 'information-circle', iconColor: COLORS.accent, bg: COLORS.accentLight, border: COLORS.accentMid },
+}));
 
 function ToastCard({ variant, text1, text2 }) {
   const { icon, iconColor, bg, border } = VARIANTS[variant];
@@ -39,7 +39,7 @@ export const toastConfig = {
   info: (props) => <ToastCard variant="info" {...props} />,
 };
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   card: {
     width: '92%',
     flexDirection: 'row',
@@ -77,4 +77,4 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     lineHeight: 18,
   },
-});
+}));

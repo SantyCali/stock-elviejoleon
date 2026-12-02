@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { resetPassword, signInUser } from '../services/authService';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 export default function LoginScreen({ navigation }) {
   const [login, setLogin] = useState('');
@@ -131,19 +132,13 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.forgotLinkText}>¿Olvidaste tu contraseña?</Text>
         </Pressable>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            loading && styles.buttonDisabled,
-            pressed && !loading && styles.buttonPressed,
-          ]}
+        <AppButton
+          icon="log-in-outline"
+          label={loading ? 'Ingresando...' : 'Entrar'}
           onPress={handleLogin}
-          disabled={loading}
-        >
-          <Text style={styles.buttonText}>
-            {loading ? 'Ingresando...' : 'Entrar'}
-          </Text>
-        </Pressable>
+          loading={loading}
+          style={styles.appButtonSpacing}
+        />
 
         <Pressable
           style={styles.linkButton}
@@ -202,19 +197,13 @@ export default function LoginScreen({ navigation }) {
                   autoCapitalize="none"
                   autoFocus
                 />
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.button,
-                    sendingReset && styles.buttonDisabled,
-                    pressed && !sendingReset && styles.buttonPressed,
-                  ]}
+                <AppButton
+                  icon="mail-outline"
+                  label={sendingReset ? 'Enviando...' : 'Enviar link de recuperación'}
                   onPress={handleResetPassword}
-                  disabled={sendingReset}
-                >
-                  <Text style={styles.buttonText}>
-                    {sendingReset ? 'Enviando...' : 'Enviar link de recuperación'}
-                  </Text>
-                </Pressable>
+                  loading={sendingReset}
+                  style={styles.appButtonSpacing}
+                />
               </>
             )}
           </Pressable>
@@ -224,7 +213,10 @@ export default function LoginScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
+  appButtonSpacing: {
+    marginTop: 8,
+  },
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -432,4 +424,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 15,
   },
-});
+}));

@@ -34,7 +34,8 @@ import {
   subscribeUserProfile,
 } from '../services/authService';
 import { groupByCategory, sortCategoryNames, useProviderSortOrder } from '../utils/providerOrder';
-import { COLORS } from '../theme';
+import { AppButton, ScreenBackground, SectionTitle } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 const MAX_FONT_SCALE = 1.2;
 const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -620,13 +621,24 @@ export default function ProviderScreen({ route, navigation }) {
   }, [derivedCategories, groupedProducts]);
 
   const showPink = stockLoadedToday && !orderDoneToday;
+  // Color del estado (verde pedido hecho, rosa stock cargado, naranja pendiente)
+  const statusColor = orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.accent;
+  const statusTone = orderDoneToday ? 'success' : showPink ? 'pink' : 'accent';
+  const statusSoft = orderDoneToday ? COLORS.successLight : showPink ? COLORS.pinkLight : COLORS.accentLight;
 
   return (
     <View style={styles.container}>
+      {/* El fondo también va del color del estado */}
+      <ScreenBackground tone={statusTone} />
       {/* Header card */}
       <View style={[styles.headerCard, showPink && styles.headerCardStock, orderDoneToday && styles.headerCardDone]}>
         <View style={[styles.headerAccentBar, showPink && styles.headerAccentBarStock, orderDoneToday && styles.headerAccentBarDone]} />
         <View style={styles.headerContent}>
+          <View style={styles.identityRow}>
+          <View style={[styles.providerTile, { backgroundColor: statusSoft }]}>
+            <Ionicons name="storefront-outline" size={28} color={statusColor} />
+          </View>
+          <View style={styles.identityText}>
           <View style={styles.titleRow}>
             <Text
               style={[styles.title, orderDoneToday && styles.titleDone]}
@@ -652,7 +664,7 @@ export default function ProviderScreen({ route, navigation }) {
               onPress={openProviderEditModal}
               hitSlop={8}
             >
-              <Ionicons name="pencil" size={16} color={orderDoneToday ? '#16a34a' : showPink ? '#BE185D' : COLORS.accent} />
+              <Ionicons name="pencil" size={16} color={orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.accent} />
             </Pressable>
           </View>
 
@@ -663,12 +675,14 @@ export default function ProviderScreen({ route, navigation }) {
           )}
 
           <View style={styles.daysRow}>
-            <Text style={styles.daysLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>📅</Text>
+            <Ionicons name="calendar-outline" size={17} color={COLORS.textSecondary} />
             {(currentProvider.days || []).map((day) => (
               <View key={day} style={[styles.dayChip, showPink && styles.dayChipStock, orderDoneToday && styles.dayChipDone]}>
                 <Text style={[styles.dayChipText, showPink && styles.dayChipTextStock, orderDoneToday && styles.dayChipTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{day}</Text>
               </View>
             ))}
+          </View>
+          </View>
           </View>
 
           <View style={styles.topButtonsRow}>
@@ -681,7 +695,10 @@ export default function ProviderScreen({ route, navigation }) {
               ]}
               onPress={() => navigation.navigate('AddProduct', { provider: currentProvider })}
             >
-              <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>+ Agregar artículo</Text>
+              <View style={styles.outlineButtonInner}>
+                <Ionicons name="cube-outline" size={18} color={statusColor} />
+                <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Agregar artículo</Text>
+              </View>
             </Pressable>
 
             <Pressable
@@ -693,7 +710,10 @@ export default function ProviderScreen({ route, navigation }) {
               ]}
               onPress={openCreateCat}
             >
-              <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>+ Categoría</Text>
+              <View style={styles.outlineButtonInner}>
+                <Ionicons name="layers-outline" size={18} color={statusColor} />
+                <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Categoría</Text>
+              </View>
             </Pressable>
 
             {/* Consultar los últimos pedidos lo pueden hacer todos: sirve para
@@ -708,7 +728,10 @@ export default function ProviderScreen({ route, navigation }) {
               ]}
               onPress={() => navigation.navigate('ProviderOrderHistory', { provider: currentProvider })}
             >
-              <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Últimos 5 pedidos</Text>
+              <View style={styles.outlineButtonInner}>
+                <Ionicons name="time-outline" size={18} color={statusColor} />
+                <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Últimos 5 pedidos</Text>
+              </View>
             </Pressable>
 
             {/* Ordenar categorías y artículos arrastrando: solo el jefe. */}
@@ -730,19 +753,24 @@ export default function ProviderScreen({ route, navigation }) {
                   })
                 }
               >
-                <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>≡ Ordenar</Text>
+                <View style={styles.outlineButtonInner}>
+                  <Ionicons name="reorder-three-outline" size={20} color={statusColor} />
+                  <Text style={[styles.outlineButtonText, showPink && styles.outlineButtonTextStock, orderDoneToday && styles.outlineButtonTextDone]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Ordenar</Text>
+                </View>
               </Pressable>
             )}
           </View>
         </View>
       </View>
 
-      {/* Section label */}
-      <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {loading
-          ? 'Cargando...'
-          : `${products.length} producto${products.length !== 1 ? 's' : ''} en ${categoryRows.length} categoría${categoryRows.length !== 1 ? 's' : ''}`}
-      </Text>
+      {/* Título de sección (maqueta) */}
+      <SectionTitle
+        title="Productos del proveedor"
+        chipColor={statusColor}
+        chipBg={statusSoft}
+        count={loading ? null : `${products.length} producto${products.length !== 1 ? 's' : ''}`}
+        style={styles.sectionTitle}
+      />
 
       {loading ? (
         <View style={styles.loaderBox}>
@@ -764,7 +792,7 @@ export default function ProviderScreen({ route, navigation }) {
           renderItem={({ item }) => {
             const expanded = expandedCategories.has(item.category);
             return (
-              <View style={[styles.categoryCard, showPink && styles.categoryCardStock, orderDoneToday && styles.categoryCardDone]}>
+              <View style={styles.categoryCard}>
                 {/* Header tocable */}
                 <Pressable
                   style={({ pressed }) => [
@@ -773,9 +801,11 @@ export default function ProviderScreen({ route, navigation }) {
                   ]}
                   onPress={() => toggleCategory(item.category)}
                 >
-                  <View style={[styles.categoryDot, showPink && styles.categoryDotStock, orderDoneToday && styles.categoryDotDone]} />
+                  <View style={[styles.categoryTile, { backgroundColor: statusSoft }]}>
+                    <Ionicons name="cube-outline" size={19} color={statusColor} />
+                  </View>
                   <Text
-                    style={[styles.categoryTitle, showPink && styles.categoryTitleStock, orderDoneToday && styles.categoryTitleDone]}
+                    style={styles.categoryTitle}
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
                   >
                     {item.category}
@@ -796,7 +826,7 @@ export default function ProviderScreen({ route, navigation }) {
                     onPress={() => openMoveCat(item.category)}
                     hitSlop={6}
                   >
-                    <Ionicons name="arrow-redo-outline" size={16} color={orderDoneToday ? '#16a34a' : showPink ? '#BE185D' : COLORS.textSecondary} />
+                    <Ionicons name="arrow-redo-outline" size={16} color={orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.textSecondary} />
                   </Pressable>
                   <Pressable
                     style={({ pressed }) => [
@@ -806,11 +836,11 @@ export default function ProviderScreen({ route, navigation }) {
                     onPress={() => openEditCat(item.category)}
                     hitSlop={6}
                   >
-                    <Ionicons name="pencil" size={15} color={orderDoneToday ? '#16a34a' : showPink ? '#BE185D' : COLORS.accent} />
+                    <Ionicons name="pencil" size={15} color={orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.accent} />
                   </Pressable>
                   <AnimatedChevron
                     expanded={expanded}
-                    color={orderDoneToday ? '#16a34a' : showPink ? '#BE185D' : COLORS.textSecondary}
+                    color={orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.textSecondary}
                   />
                 </Pressable>
 
@@ -837,7 +867,7 @@ export default function ProviderScreen({ route, navigation }) {
                             onPress={() => openEditModal(product)}
                             disabled={deletingId === product.id}
                           >
-                            <Ionicons name="create-outline" size={17} color={orderDoneToday ? '#16a34a' : showPink ? '#BE185D' : COLORS.accent} />
+                            <Ionicons name="create-outline" size={17} color={orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.accent} />
                           </Pressable>
 
                           {/* Mover a otra categoría */}
@@ -849,7 +879,7 @@ export default function ProviderScreen({ route, navigation }) {
                             onPress={() => openMoveProd(product)}
                             disabled={deletingId === product.id}
                           >
-                            <Ionicons name="arrow-redo-outline" size={17} color={orderDoneToday ? '#16a34a' : showPink ? '#BE185D' : COLORS.textSecondary} />
+                            <Ionicons name="arrow-redo-outline" size={17} color={orderDoneToday ? '#16a34a' : showPink ? COLORS.pinkText : COLORS.textSecondary} />
                           </Pressable>
 
                           {/* Eliminar */}
@@ -880,35 +910,23 @@ export default function ProviderScreen({ route, navigation }) {
 
       {/* Bottom actions */}
       <View style={[styles.buttonsContainer, { paddingBottom: insets.bottom }]}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            showPink && styles.buttonStock,
-            orderDoneToday && styles.buttonDone,
-            pressed && (orderDoneToday ? styles.buttonDonePressed : showPink ? styles.buttonStockPressed : styles.buttonPressed),
-          ]}
+        {/* Color del estado, como siempre: verde pedido hecho, rosa stock
+            cargado, naranja pendiente. */}
+        <AppButton
+          icon="file-tray-full-outline"
+          label="Cargar stock"
+          tone={statusTone}
           onPress={() => navigation.navigate('Stock', { provider: currentProvider })}
-        >
-          <Text style={styles.buttonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>📊  Cargar stock</Text>
-        </Pressable>
+        />
 
         {userRole === 'jefe' && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.secondaryButton,
-              showPink && styles.secondaryButtonStock,
-              orderDoneToday && styles.secondaryButtonDone,
-              pressed && (orderDoneToday ? styles.secondaryButtonDonePressed : showPink ? styles.secondaryButtonStockPressed : styles.secondaryButtonPressed),
-            ]}
+          <AppButton
+            icon="cart-outline"
+            label="Hacer pedido"
+            variant="outline"
+            tone={statusTone}
             onPress={() => navigation.navigate('NewOrder', { provider: currentProvider })}
-          >
-            <Text
-              style={[styles.secondaryButtonText, showPink && styles.secondaryButtonTextStock, orderDoneToday && styles.secondaryButtonTextDone]}
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-            >
-              🛒  Hacer pedido
-            </Text>
-          </Pressable>
+          />
         )}
       </View>
 
@@ -1388,7 +1406,7 @@ export default function ProviderScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     padding: 16,
@@ -1408,12 +1426,12 @@ const styles = StyleSheet.create({
   headerCardStock: {
     borderLeftWidth: 4,
     borderLeftColor: '#F472B6',
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
   },
   headerCardDone: {
     borderLeftWidth: 4,
     borderLeftColor: '#16a34a',
-    backgroundColor: '#F0FDF4',
+    backgroundColor: COLORS.successBg,
   },
   headerAccentBar: {
     height: 5,
@@ -1441,29 +1459,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   titleDone: {
-    color: '#111827',
+    color: COLORS.textPrimary,
   },
   stockBadge: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
     borderRadius: 20,
     paddingHorizontal: 9,
     paddingVertical: 4,
     marginTop: 1,
   },
   stockBadgeText: {
-    color: '#9D174D',
+    color: COLORS.pinkText,
     fontSize: 11,
     fontWeight: '800',
   },
   doneBadge: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
     borderRadius: 20,
     paddingHorizontal: 9,
     paddingVertical: 4,
     marginTop: 1,
   },
   doneBadgeText: {
-    color: '#166534',
+    color: COLORS.successText,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -1484,10 +1502,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   aliasStock: {
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
   aliasDone: {
-    color: '#166534',
+    color: COLORS.successText,
   },
   daysRow: {
     flexDirection: 'row',
@@ -1507,10 +1525,10 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   dayChipStock: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
   },
   dayChipDone: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
   },
   dayChipText: {
     fontSize: 13,
@@ -1519,10 +1537,44 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   dayChipTextStock: {
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
   dayChipTextDone: {
-    color: '#166534',
+    color: COLORS.successText,
+  },
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 14,
+  },
+  providerTile: {
+    width: 62,
+    height: 62,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  identityText: {
+    flex: 1,
+  },
+  outlineButtonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  sectionTitle: {
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  categoryTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   topButtonsRow: {
     flexDirection: 'row',
@@ -1545,17 +1597,17 @@ const styles = StyleSheet.create({
   },
   outlineButtonStock: {
     borderColor: '#F472B6',
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
   },
   outlineButtonStockPressed: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
   },
   outlineButtonDone: {
     borderColor: '#16a34a',
-    backgroundColor: '#F0FDF4',
+    backgroundColor: COLORS.successBg,
   },
   outlineButtonDonePressed: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
   },
   outlineButtonText: {
     color: COLORS.accent,
@@ -1565,10 +1617,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   outlineButtonTextStock: {
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
   outlineButtonTextDone: {
-    color: '#166534',
+    color: COLORS.successText,
   },
   sectionLabel: {
     fontSize: 12,
@@ -1618,28 +1670,29 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   categoryCardStock: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderWidth: 1,
-    borderColor: '#FBCFE8',
+    borderColor: COLORS.pinkBorder,
   },
   categoryCardDone: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: COLORS.successBg,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: COLORS.successBorder,
   },
   categoryHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 14,
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   categoryHeaderPressed: {
     backgroundColor: COLORS.cardAlt,
   },
   categoryHeaderStockPressed: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
   },
   categoryHeaderDonePressed: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
   },
   categoryDot: {
     width: 8,
@@ -1655,7 +1708,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#16a34a',
   },
   categoryTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: COLORS.textPrimary,
     textTransform: 'capitalize',
@@ -1664,10 +1717,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   categoryTitleStock: {
-    color: '#9D174D',
+    color: COLORS.pinkText,
   },
   categoryTitleDone: {
-    color: '#14532d',
+    color: COLORS.successText,
   },
   categoryCount: {
     backgroundColor: COLORS.accentLight,
@@ -1677,10 +1730,10 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   categoryCountStock: {
-    backgroundColor: '#FBCFE8',
+    backgroundColor: COLORS.pinkBorder,
   },
   categoryCountDone: {
-    backgroundColor: '#BBF7D0',
+    backgroundColor: COLORS.successBorder,
   },
   categoryCountText: {
     fontSize: 12,
@@ -1688,14 +1741,13 @@ const styles = StyleSheet.create({
     color: COLORS.accentDark,
   },
   categoryCountTextStock: {
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
   categoryCountTextDone: {
-    color: '#166534',
+    color: COLORS.successText,
   },
   chevron: {
     marginLeft: 2,
-    marginTop: 7,
   },
   collapsible: {
     overflow: 'hidden',
@@ -1742,10 +1794,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   productNameStock: {
-    color: '#9D174D',
+    color: COLORS.pinkText,
   },
   productNameDone: {
-    color: '#166534',
+    color: COLORS.successText,
   },
   actionButtons: {
     flexDirection: 'row',
@@ -1766,10 +1818,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.borderLight,
   },
   doneIconButtonPressed: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
   },
   deleteButtonPressed: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
   },
   catMoveBtn: {
     width: 30,
@@ -1778,7 +1830,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 2,
-    marginTop: -5,
   },
   catMoveBtnPressed: {
     backgroundColor: COLORS.borderLight,
@@ -1790,7 +1841,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 2,
-    marginTop: -5,
   },
   catEditBtnPressed: {
     backgroundColor: COLORS.accentLight,
@@ -1853,14 +1903,14 @@ const styles = StyleSheet.create({
   },
   buttonStock: {
     backgroundColor: '#F472B6',
-    shadowColor: '#BE185D',
+    shadowColor: COLORS.pinkText,
   },
   buttonStockPressed: {
     backgroundColor: '#EC4899',
   },
   buttonDone: {
     backgroundColor: '#16a34a',
-    shadowColor: '#166534',
+    shadowColor: COLORS.successText,
   },
   buttonDonePressed: {
     backgroundColor: '#15803d',
@@ -1884,18 +1934,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentLight,
   },
   secondaryButtonStock: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderColor: '#F472B6',
   },
   secondaryButtonStockPressed: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
   },
   secondaryButtonDone: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: COLORS.successBg,
     borderColor: '#16a34a',
   },
   secondaryButtonDonePressed: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
   },
   secondaryButtonText: {
     color: COLORS.accent,
@@ -1905,10 +1955,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   secondaryButtonTextStock: {
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
   secondaryButtonTextDone: {
-    color: '#166534',
+    color: COLORS.successText,
   },
   // Modal
   modalOverlay: {
@@ -1992,12 +2042,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTrashButtonPressed: {
-    backgroundColor: '#FECACA',
+    backgroundColor: COLORS.dangerBorder,
   },
   modalInput: {
     borderWidth: 1.5,
@@ -2053,4 +2103,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
   },
-});
+}));

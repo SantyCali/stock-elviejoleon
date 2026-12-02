@@ -20,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 // Panel blanco que sube desde abajo, con una manija para subirlo y bajarlo.
 //
@@ -264,7 +264,7 @@ export default function BottomSheet({ visible, onClose, header, children }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   fill: { flex: 1 },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
@@ -303,4 +303,4 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-});
+}));

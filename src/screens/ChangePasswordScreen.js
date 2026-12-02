@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { changePassword } from '../services/authService';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 function PasswordField({ label, value, onChangeText, placeholder }) {
   const [show, setShow] = useState(false);
@@ -167,27 +168,18 @@ export default function ChangePasswordScreen({ navigation }) {
           </View>
         )}
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.btn,
-            !canSubmit && styles.btnDisabled,
-            pressed && canSubmit && styles.btnPressed,
-          ]}
+        <AppButton
+          icon="key-outline"
+          label={loading ? 'Cambiando...' : 'Cambiar contraseña'}
           onPress={handleChange}
           disabled={!canSubmit}
-        >
-          {loading ? (
-            <Text style={styles.btnText}>Cambiando...</Text>
-          ) : (
-            <Text style={styles.btnText}>Cambiar contraseña</Text>
-          )}
-        </Pressable>
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flex: { flex: 1, backgroundColor: COLORS.bg },
   container: { padding: 18, paddingBottom: 40 },
 
@@ -238,7 +230,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: COLORS.dangerBg,
     borderRadius: 10,
     padding: 12,
     marginBottom: 16,
@@ -306,4 +298,4 @@ const styles = StyleSheet.create({
   },
   doneBtnPressed: { backgroundColor: COLORS.accentDark },
   doneBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-});
+}));

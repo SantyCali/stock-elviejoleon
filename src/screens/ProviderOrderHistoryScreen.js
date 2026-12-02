@@ -16,7 +16,7 @@ import {
   subscribeUserProfile,
 } from '../services/authService';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 function formatCreatedAt(createdAt) {
   if (!createdAt) return 'Sin fecha';
@@ -172,7 +172,7 @@ export default function ProviderOrderHistoryScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   loaderContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -303,4 +303,4 @@ const styles = StyleSheet.create({
   shareButtonPressed: {
     backgroundColor: COLORS.accentDark,
   },
-});
+}));

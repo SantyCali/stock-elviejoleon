@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { registerUser } from '../services/authService';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -142,19 +143,13 @@ export default function RegisterScreen() {
               </Pressable>
             </View>
 
-            <Pressable
-              style={({ pressed }) => [
-                styles.button,
-                loading && styles.buttonDisabled,
-                pressed && !loading && styles.buttonPressed,
-              ]}
+            <AppButton
+              icon="person-add-outline"
+              label={loading ? 'Creando cuenta...' : 'Crear cuenta'}
               onPress={handleRegister}
-              disabled={loading}
-            >
-              <Text style={styles.buttonText}>
-                {loading ? 'Creando cuenta...' : '✅  Crear cuenta'}
-              </Text>
-            </Pressable>
+              loading={loading}
+              style={styles.appButtonSpacing}
+            />
           </View>
         </View>
       </ScrollView>
@@ -162,7 +157,10 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
+  appButtonSpacing: {
+    marginTop: 8,
+  },
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -293,4 +291,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
   },
-});
+}));

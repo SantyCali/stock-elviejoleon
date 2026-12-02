@@ -12,6 +12,7 @@ import {
 import { getProductsByProvider } from '../services/productService';
 import { createStockSnapshot } from '../services/stockService';
 import { getCurrentUser, getUserProfile } from '../services/authService';
+import { COLORS } from '../theme';
 
 export default function StockScreen({ route, navigation }) {
   const { provider } = route.params;
@@ -172,12 +173,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 16,
-    backgroundColor: '#f6f7fb',
+    backgroundColor: COLORS.bg,
   },
   title: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#111827',
+    color: COLORS.textPrimary,
     marginBottom: 12,
   },
   loaderBox: {
@@ -187,7 +188,7 @@ const styles = StyleSheet.create({
   },
   loaderText: {
     marginTop: 10,
-    color: '#4b5563',
+    color: COLORS.textSecondary,
   },
   emptyBox: {
     backgroundColor: '#fff',
@@ -195,7 +196,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   emptyText: {
-    color: '#4b5563',
+    color: COLORS.textSecondary,
   },
   categoryCard: {
     backgroundColor: '#fff',
@@ -208,7 +209,7 @@ const styles = StyleSheet.create({
   categoryTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#111827',
+    color: COLORS.textPrimary,
     marginBottom: 10,
     textTransform: 'capitalize',
   },
@@ -221,7 +222,7 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#111827',
+    color: COLORS.textPrimary,
     marginBottom: 8,
   },
   inputBlock: {
@@ -229,19 +230,19 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    color: '#4b5563',
+    color: COLORS.textSecondary,
     marginBottom: 4,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 10,
     backgroundColor: '#fff',
   },
   button: {
-    backgroundColor: '#111827',
+    backgroundColor: COLORS.textPrimary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',

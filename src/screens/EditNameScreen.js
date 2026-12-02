@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getCurrentUser, updateUserName } from '../services/authService';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 export default function EditNameScreen({ route, navigation }) {
   const { currentName = '' } = route.params || {};
@@ -66,23 +67,18 @@ export default function EditNameScreen({ route, navigation }) {
           />
         </View>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.btn,
-            !canSubmit && styles.btnDisabled,
-            pressed && canSubmit && styles.btnPressed,
-          ]}
+        <AppButton
+          icon="checkmark-circle-outline"
+          label={saving ? 'Guardando...' : 'Guardar nombre'}
           onPress={handleSave}
           disabled={!canSubmit}
-        >
-          <Text style={styles.btnText}>{saving ? 'Guardando...' : 'Guardar nombre'}</Text>
-        </Pressable>
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flex: { flex: 1, backgroundColor: COLORS.bg },
   container: { padding: 18, paddingBottom: 40 },
 
@@ -138,4 +134,4 @@ const styles = StyleSheet.create({
   btnDisabled: { backgroundColor: COLORS.border, shadowOpacity: 0, elevation: 0 },
   btnPressed: { backgroundColor: COLORS.accentDark },
   btnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-});
+}));

@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { deleteStockSnapshot, subscribeAllStocks } from '../services/stockService';
-import { COLORS } from '../theme';
+import { ScreenBackground } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 function formatDate(createdAt) {
   if (!createdAt) return 'Sin fecha';
@@ -71,6 +72,7 @@ export default function StockHistoryScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
+      <ScreenBackground />
       <FlatList
         data={stocks}
         keyExtractor={(item) => item.id}
@@ -120,7 +122,7 @@ export default function StockHistoryScreen({ navigation }) {
                 onPress={() => navigation.navigate('EditStock', { stock: item })}
                 hitSlop={4}
               >
-                <Ionicons name="create-outline" size={18} color="#BE185D" />
+                <Ionicons name="create-outline" size={18} color={COLORS.pinkText} />
               </Pressable>
               <Pressable
                 style={({ pressed }) => [styles.deleteBtn, pressed && styles.deleteBtnPressed]}
@@ -142,7 +144,7 @@ export default function StockHistoryScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   loader: {
     flex: 1,
     justifyContent: 'center',
@@ -189,13 +191,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   card: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderRadius: 16,
     marginBottom: 12,
     flexDirection: 'row',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#FBCFE8',
+    borderColor: COLORS.pinkBorder,
     shadowColor: '#F472B6',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.12,
@@ -227,7 +229,7 @@ const styles = StyleSheet.create({
   cardDate: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#BE185D',
+    color: COLORS.pinkText,
     marginBottom: 2,
     textTransform: 'capitalize',
   },
@@ -242,22 +244,22 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   cardChip: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 3,
     fontSize: 12,
     fontWeight: '600',
-    color: '#9D174D',
+    color: COLORS.pinkText,
   },
   cardChipEdited: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: COLORS.violetLight,
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 3,
     fontSize: 12,
     fontWeight: '600',
-    color: '#5B21B6',
+    color: COLORS.violetText,
   },
   cardActions: {
     flexDirection: 'column',
@@ -270,11 +272,11 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  editBtnPressed: { backgroundColor: '#FBCFE8' },
+  editBtnPressed: { backgroundColor: COLORS.pinkBorder },
   deleteBtn: {
     width: 34,
     height: 34,
@@ -284,4 +286,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   deleteBtnPressed: { backgroundColor: '#b91c1c' },
-});
+}));

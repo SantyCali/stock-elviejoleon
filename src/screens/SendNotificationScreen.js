@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getPushTokenStats, sendBroadcastNotification } from '../services/pushTokenService';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 export default function SendNotificationScreen() {
   const [title, setTitle] = useState('El Viejo León');
@@ -235,7 +235,7 @@ export default function SendNotificationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flex: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -344,10 +344,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   resultSuccess: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
   },
   resultError: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: COLORS.dangerBg,
   },
   resultIcon: {
     marginBottom: 8,
@@ -376,4 +376,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
   },
-});
+}));

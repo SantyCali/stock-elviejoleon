@@ -21,7 +21,8 @@ import { updateStockSnapshot } from '../services/stockService';
 import { getCurrentUser, getUserProfile } from '../services/authService';
 import { notifyStockEdited } from '../services/activityNotificationService';
 import { groupByCategory, ORDER_ITEM_FIELDS, useProviderSortOrder } from '../utils/providerOrder';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 function formatDate(createdAt) {
   if (!createdAt) return '';
@@ -172,7 +173,7 @@ export default function EditStockScreen({ route, navigation }) {
           style={({ pressed }) => [styles.addBtn, pressed && styles.addBtnPressed]}
           onPress={openAddModal}
         >
-          <Ionicons name="add-circle-outline" size={20} color="#BE185D" />
+          <Ionicons name="add-circle-outline" size={20} color={COLORS.pinkText} />
           <Text style={styles.addBtnText}>Agregar producto</Text>
         </Pressable>
 
@@ -215,24 +216,7 @@ export default function EditStockScreen({ route, navigation }) {
 
       {/* Botón guardar */}
       <View style={[styles.saveContainer, { paddingBottom: 16 + insets.bottom }]}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.saveBtn,
-            saving && styles.saveBtnDisabled,
-            pressed && !saving && styles.saveBtnPressed,
-          ]}
-          onPress={handleSave}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="checkmark" size={20} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.saveBtnText}>Guardar cambios</Text>
-            </>
-          )}
-        </Pressable>
+        <AppButton icon="checkmark-circle-outline" label="Guardar cambios" tone="pink" onPress={handleSave} loading={saving} />
       </View>
 
       {/* Panel agregar producto: aparece abajo, se sube y baja con la manija y
@@ -267,7 +251,7 @@ export default function EditStockScreen({ route, navigation }) {
                 {selectedProduct ? (
                   <View style={styles.selectedCard}>
                     <View style={styles.selectedTop}>
-                      <Ionicons name="checkmark-circle" size={18} color="#BE185D" />
+                      <Ionicons name="checkmark-circle" size={18} color={COLORS.pinkText} />
                       <Text style={styles.selectedName} numberOfLines={1}>
                         {selectedProduct.name}
                       </Text>
@@ -333,7 +317,7 @@ export default function EditStockScreen({ route, navigation }) {
                         <Text style={styles.productItemCat}>{p.category}</Text>
                       )}
                       {selectedProduct?.id === p.id && (
-                        <Ionicons name="checkmark-circle" size={18} color="#BE185D" />
+                        <Ionicons name="checkmark-circle" size={18} color={COLORS.pinkText} />
                       )}
                     </Pressable>
                   ))}
@@ -345,14 +329,14 @@ export default function EditStockScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flex: { flex: 1, backgroundColor: COLORS.bg },
 
   // Info box
   infoBox: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderBottomWidth: 1,
-    borderBottomColor: '#FBCFE8',
+    borderBottomColor: COLORS.pinkBorder,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -376,7 +360,7 @@ const styles = StyleSheet.create({
   infoDate: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#BE185D',
+    color: COLORS.pinkText,
     textTransform: 'capitalize',
     marginBottom: 2,
   },
@@ -397,7 +381,7 @@ const styles = StyleSheet.create({
   groupTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#BE185D',
+    color: COLORS.pinkText,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -408,10 +392,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#FBCFE8',
+    borderColor: COLORS.pinkBorder,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 6,
@@ -482,11 +466,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 18,
   },
-  addBtnPressed: { backgroundColor: '#FFF5FA' },
+  addBtnPressed: { backgroundColor: COLORS.pinkBg },
   addBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
 
   // Botón guardar
@@ -503,7 +487,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#BE185D',
+    shadowColor: COLORS.pinkText,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
@@ -556,7 +540,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   selectedCard: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#F472B6',
@@ -573,7 +557,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: '800',
-    color: '#BE185D',
+    color: COLORS.pinkText,
   },
   productItem: {
     flexDirection: 'row',
@@ -586,7 +570,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   productItemSelected: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
     borderWidth: 1.5,
     borderColor: '#F472B6',
   },
@@ -597,7 +581,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textPrimary,
   },
-  productItemTextSelected: { color: '#BE185D' },
+  productItemTextSelected: { color: COLORS.pinkText },
   productItemCat: {
     fontSize: 12,
     color: COLORS.textSecondary,
@@ -641,4 +625,4 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
   },
-});
+}));

@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import QuantityStepper from './QuantityStepper';
-import { COLORS } from '../theme';
+import { COLORS, themed, createThemedStyles } from '../theme';
 
 // Piezas del diseño nuevo de "Cargar stock" y "Hacer pedido" (copiado de la
 // maqueta que mandó el usuario): encabezado en tarjeta, categoría en pastilla
@@ -78,11 +78,11 @@ export function PillButton({ icon, label, onPress, tone = 'accent', size }) {
   );
 }
 
-const PILL_TONES = {
+const PILL_TONES = themed(() => ({
   accent: { border: COLORS.accent, bg: COLORS.card, pressed: COLORS.accentLight, text: COLORS.accentDark },
-  danger: { border: '#FCA5A5', bg: '#FEF2F2', pressed: '#FEE2E2', text: COLORS.danger },
+  danger: { border: '#FCA5A5', bg: COLORS.dangerBg, pressed: COLORS.dangerLight, text: COLORS.danger },
   soft: { border: COLORS.border, bg: COLORS.card, pressed: COLORS.cardAlt, text: COLORS.textPrimary },
-};
+}));
 
 // ── Cabecera de categoría ────────────────────────────────────────────────────
 //
@@ -90,7 +90,6 @@ const PILL_TONES = {
 // botones: mismo estilo de pastilla, otro color.
 const CATEGORY_VIOLET = '#7C3AED';
 const CATEGORY_VIOLET_DARK = '#6D28D9';
-const CATEGORY_VIOLET_LIGHT = '#EDE9FE';
 
 export function CategoryHeader({ name, count, children }) {
   return (
@@ -101,7 +100,7 @@ export function CategoryHeader({ name, count, children }) {
       </View>
       {count !== undefined && (
         <View style={styles.countChip}>
-          <Ionicons name="grid-outline" size={13} color={CATEGORY_VIOLET_DARK} />
+          <Ionicons name="grid-outline" size={13} color={COLORS.violetText} />
           <Text style={styles.countText}>{count}</Text>
         </View>
       )}
@@ -173,6 +172,204 @@ export function ItemCard({
   );
 }
 
+// ── Botón grande de la app (estilo de la maqueta) ────────────────────────────
+//
+// variant="primary": relleno del color, ícono y texto blancos, sombra de color.
+// variant="outline": fondo de tarjeta con borde y texto del color.
+// tone: accent (naranja, por defecto), success (verde), pink, danger (rojo).
+// size="small" para los botones de la tarjeta del proveedor.
+// shape="pill" para botones redondeados del todo (ej. Agregar proveedor).
+//
+// El relleno es un degradado (claro arriba, más intenso abajo) con un brillo
+// fino arriba y sombra del mismo color: estilos propios de React Native 0.81
+// (experimental_backgroundImage y boxShadow, arquitectura nueva), sin
+// librerías nativas, así que sale por EAS Update.
+
+const gradient = (top, bottom) => `linear-gradient(to bottom, ${top}, ${bottom})`;
+
+const BUTTON_TONES = themed(() => {
+  const dark = COLORS.isDark;
+  return {
+    accent: {
+      main: '#F28A16',
+      fill: gradient('#FFAE45', '#EE7A0C'),
+      fillPressed: gradient('#F59A2E', '#D86608'),
+      glow: 'rgba(238, 122, 12, 0.45)',
+      outline: dark ? gradient('#2E2112', '#241A0E') : gradient('#FFF9F0', '#FFEED8'),
+      outlinePressed: dark ? gradient('#3A2A15', '#2E2010') : gradient('#FFEED8', '#FFE2BD'),
+      border: '#F5A33B',
+      text: dark ? '#FBBF5F' : '#E8740A',
+    },
+    success: {
+      main: '#16a34a',
+      fill: gradient('#3CCB72', '#16A34A'),
+      fillPressed: gradient('#2DB862', '#128A3E'),
+      glow: 'rgba(22, 163, 74, 0.4)',
+      outline: dark ? gradient('#11261A', '#0D1F15') : gradient('#F4FDF7', '#E2F7E9'),
+      outlinePressed: dark ? gradient('#173222', '#11291B') : gradient('#E2F7E9', '#CDEFD8'),
+      border: '#3CCB72',
+      text: dark ? '#4ADE80' : '#15803D',
+    },
+    pink: {
+      main: '#DB2777',
+      fill: gradient('#F47BB8', '#DB2777'),
+      fillPressed: gradient('#EC5FA5', '#BE185D'),
+      glow: 'rgba(219, 39, 119, 0.4)',
+      outline: dark ? gradient('#2A1420', '#22101A') : gradient('#FFF6FB', '#FDE4F1'),
+      outlinePressed: dark ? gradient('#351A29', '#2A1420') : gradient('#FDE4F1', '#FBD0E6'),
+      border: '#F47BB8',
+      text: dark ? '#F472B6' : '#BE185D',
+    },
+    danger: {
+      main: COLORS.danger,
+      fill: gradient('#F87171', '#DC2626'),
+      fillPressed: gradient('#EF5B5B', '#B91C1C'),
+      glow: 'rgba(220, 38, 38, 0.4)',
+      outline: dark ? gradient('#2A1414', '#221010') : gradient('#FFF6F6', '#FEE4E4'),
+      outlinePressed: dark ? gradient('#351919', '#2A1414') : gradient('#FEE4E4', '#FDD0D0'),
+      border: '#F87171',
+      text: dark ? '#F87171' : '#B91C1C',
+    },
+  };
+});
+
+export function AppButton({
+  icon,
+  label,
+  onPress,
+  variant = 'primary',
+  tone = 'accent',
+  size,
+  shape,
+  disabled,
+  loading,
+  style,
+}) {
+  const t = BUTTON_TONES[tone] || BUTTON_TONES.accent;
+  const primary = variant === 'primary';
+  const small = size === 'small';
+  const contentColor = primary ? '#fff' : t.text;
+  const inactive = disabled || loading;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.appButton,
+        small && styles.appButtonSmall,
+        shape === 'pill' && styles.appButtonPill,
+        primary
+          ? {
+              backgroundColor: t.main,
+              experimental_backgroundImage: pressed ? t.fillPressed : t.fill,
+              // brillo fino arriba + sombra del mismo color
+              boxShadow: pressed
+                ? `inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 6px ${t.glow}`
+                : `inset 0 1px 0 rgba(255,255,255,0.45), 0 6px 14px ${t.glow}`,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            }
+          : {
+              borderWidth: 1.5,
+              borderColor: t.border,
+              backgroundColor: COLORS.card,
+              experimental_backgroundImage: pressed ? t.outlinePressed : t.outline,
+              boxShadow: '0 3px 8px rgba(0,0,0,0.06)',
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            },
+        inactive && styles.appButtonDisabled,
+        style,
+      ]}
+      onPress={onPress}
+      disabled={inactive}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={contentColor} />
+      ) : (
+        <>
+          {!!icon && <Ionicons name={icon} size={small ? 18 : 22} color={contentColor} />}
+          <Text
+            style={[styles.appButtonText, small && styles.appButtonTextSmall, { color: contentColor }]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+// ── Fondo de las pantallas (maqueta): tono cálido arriba y ondas abajo ──────
+//
+// Formas redondeadas grandes y suaves detrás del contenido. Va como primer
+// hijo de la pantalla; no recibe toques.
+
+// tone: accent (naranja, por defecto), success (verde, pedido hecho) o pink
+// (rosa, stock cargado), para que el fondo acompañe el estado del proveedor.
+const BG_TONES = themed(() => ({
+  accent: { glow: COLORS.accentLight, back: COLORS.accentMid, front: COLORS.accentLight },
+  success: { glow: COLORS.successLight, back: COLORS.successBorder, front: COLORS.successLight },
+  pink: { glow: COLORS.pinkLight, back: COLORS.pinkBorder, front: COLORS.pinkLight },
+}));
+
+export function ScreenBackground({ tone = 'accent' }) {
+  const t = BG_TONES[tone] || BG_TONES.accent;
+  return (
+    <View style={styles.bgLayer} pointerEvents="none">
+      <View style={[styles.bgGlowTop, { backgroundColor: t.glow }]} />
+      <View style={[styles.bgWaveBack, { backgroundColor: t.back }]} />
+      <View style={[styles.bgWaveFront, { backgroundColor: t.front }]} />
+    </View>
+  );
+}
+
+// ── Título de página (Inicio, listas, historial…) ────────────────────────────
+//
+// Cuadrado naranja con ícono + título grande + subtítulo. `right` va arriba a
+// la derecha (ej. la fecha) y `below` debajo del subtítulo.
+
+// `aside` va a la derecha de todo el bloque (ej. el total de proveedores).
+export function PageTitle({ icon, title, subtitle, right, below, aside, style }) {
+  return (
+    <View style={[styles.pageTitle, style]}>
+      <View style={styles.pageIcon}>
+        <Ionicons name={icon} size={28} color="#fff" />
+      </View>
+      <View style={styles.pageText}>
+        <View style={styles.pageTitleRow}>
+          <Text style={styles.pageTitleText}>{title}</Text>
+          {right}
+        </View>
+        {!!subtitle && <Text style={styles.pageSubtitle}>{subtitle}</Text>}
+        {below}
+      </View>
+      {aside}
+    </View>
+  );
+}
+
+// Chip con ícono (fecha, frecuencia, estado…).
+export function InfoChip({ icon, label, color = COLORS.accentDark, bg = COLORS.accentLight, style }) {
+  return (
+    <View style={[styles.infoChip, { backgroundColor: bg }, style]}>
+      {!!icon && <Ionicons name={icon} size={14} color={color} />}
+      <Text style={[styles.infoChipText, { color }]} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+}
+
+// ── Título de sección con contador ───────────────────────────────────────────
+
+export function SectionTitle({ icon, title, count, style, chipColor, chipBg }) {
+  return (
+    <View style={[styles.sectionTitle, style]}>
+      {!!icon && <Ionicons name={icon} size={22} color={COLORS.accent} />}
+      <Text style={styles.sectionTitleText}>{title}</Text>
+      <View style={styles.flexSpacer} />
+      {!!count && <InfoChip label={count} color={chipColor} bg={chipBg} />}
+    </View>
+  );
+}
+
 // ── Tarjeta de la vista previa ───────────────────────────────────────────────
 //
 // Igual que ItemCard pero de solo lectura: la cantidad va a la derecha en una
@@ -210,8 +407,133 @@ export function PreviewItemCard({ name, chips = [], value, onPressValue, style }
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flexSpacer: { flex: 1 },
+
+  appButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 18,
+    paddingVertical: 15,
+    paddingHorizontal: 18,
+  },
+  appButtonSmall: {
+    gap: 7,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  appButtonPill: {
+    borderRadius: 999,
+    paddingHorizontal: 22,
+  },
+  appButtonDisabled: {
+    opacity: 0.5,
+  },
+  appButtonText: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  appButtonTextSmall: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  bgLayer: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: 'hidden',
+  },
+  bgGlowTop: {
+    position: 'absolute',
+    top: -260,
+    left: -120,
+    right: -120,
+    height: 420,
+    borderRadius: 420,
+    backgroundColor: COLORS.accentLight,
+    opacity: COLORS.isDark ? 0.35 : 0.55,
+  },
+  bgWaveBack: {
+    position: 'absolute',
+    bottom: -230,
+    left: -160,
+    width: 620,
+    height: 330,
+    borderRadius: 330,
+    backgroundColor: COLORS.accentMid,
+    opacity: COLORS.isDark ? 0.35 : 0.45,
+    transform: [{ rotate: '-8deg' }],
+  },
+  bgWaveFront: {
+    position: 'absolute',
+    bottom: -250,
+    right: -220,
+    width: 640,
+    height: 330,
+    borderRadius: 330,
+    backgroundColor: COLORS.accentLight,
+    opacity: COLORS.isDark ? 0.45 : 0.75,
+    transform: [{ rotate: '10deg' }],
+  },
+
+  pageTitle: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+  },
+  pageIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    experimental_backgroundImage: 'linear-gradient(to bottom, #FFAE45, #EE7A0C)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 5px 12px rgba(238,122,12,0.4)',
+  },
+  pageText: { flex: 1 },
+  pageTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  pageTitleText: {
+    flex: 1,
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  pageSubtitle: {
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+    marginTop: 3,
+  },
+  infoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignSelf: 'flex-start',
+  },
+  infoChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  sectionTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionTitleText: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
 
   previewCard: {
     flexDirection: 'row',
@@ -237,13 +559,13 @@ const styles = StyleSheet.create({
     maxWidth: 150,
     backgroundColor: COLORS.accentLight,
     borderWidth: 1.5,
-    borderColor: '#FCD34D',
+    borderColor: COLORS.accentBorder,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   previewValuePressed: {
-    backgroundColor: '#FDE68A',
+    backgroundColor: COLORS.accentMid,
   },
   previewValueText: {
     flexShrink: 1,
@@ -285,11 +607,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.accentDark,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 4,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #FFAE45, #EE7A0C)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 5px 12px rgba(238,122,12,0.4)',
   },
   headerText: { flex: 1 },
   headerTitle: {
@@ -371,7 +690,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: CATEGORY_VIOLET_LIGHT,
+    backgroundColor: COLORS.violetLight,
     borderRadius: 14,
     paddingHorizontal: 9,
     paddingVertical: 5,
@@ -379,7 +698,7 @@ const styles = StyleSheet.create({
   countText: {
     fontSize: 13,
     fontWeight: '800',
-    color: CATEGORY_VIOLET_DARK,
+    color: COLORS.violetText,
   },
 
   itemCard: {
@@ -452,4 +771,4 @@ const styles = StyleSheet.create({
     maxWidth: 140,
   },
   chipValueMuted: { color: COLORS.textPrimary },
-});
+}));

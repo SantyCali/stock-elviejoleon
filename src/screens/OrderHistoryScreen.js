@@ -11,7 +11,8 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { deleteOrder, getRecentOrders } from '../services/orderService';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme';
+import { ScreenBackground } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 function formatCreatedAt(createdAt) {
   if (!createdAt) return 'Sin fecha';
@@ -89,6 +90,7 @@ export default function OrderHistoryScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
+      <ScreenBackground />
       <View style={styles.headerArea}>
         <Text style={styles.title}>Historial</Text>
         {orders.length > 0 && (
@@ -152,7 +154,7 @@ export default function OrderHistoryScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   loaderContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -278,4 +280,4 @@ const styles = StyleSheet.create({
   shareButtonPressed: {
     backgroundColor: COLORS.accentDark,
   },
-});
+}));

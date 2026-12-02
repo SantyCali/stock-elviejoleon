@@ -135,6 +135,12 @@ export function subscribeUserProfile(uid, onData) {
   }
 
   return onSnapshot(doc(db, 'users', uid), (snapshot) => {
+    // Al abrir la app se guarda el token de notificaciones (setDoc con merge).
+    // Si el perfil todavía no llegó del servidor, Firestore avisa primero con
+    // un documento a medias (solo el token): el menú mostraba "Sin nombre /
+    // Usuario" y escondía lo del jefe hasta que llegaba el perfil completo.
+    if (snapshot.metadata.hasPendingWrites && !snapshot.data()?.role) return;
+
     cachedProfile = snapshot.exists() ? snapshot.data() : null;
     onData(cachedProfile);
   });

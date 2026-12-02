@@ -12,7 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { groupByCategory, ORDER_ITEM_FIELDS, useProviderSortOrder } from '../utils/providerOrder';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 const TIME_OPTS = {
   year: 'numeric', month: '2-digit', day: '2-digit',
@@ -219,48 +220,31 @@ export default function ShareOrderScreen({ route, navigation }) {
       />
 
       <View style={[styles.buttonsBox, { paddingBottom: insets.bottom }]}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.primaryButton,
-            sharingPdf && styles.buttonDisabled,
-            pressed && !sharingPdf && styles.primaryButtonPressed,
-          ]}
+        <AppButton
+          icon="document-text-outline"
+          label={sharingPdf ? 'Generando PDF...' : 'Compartir PDF'}
           onPress={handleSharePdf}
-          disabled={sharingPdf}
-        >
-          <Text style={styles.primaryButtonText}>
-            {sharingPdf ? 'Generando PDF...' : '📄  Compartir PDF'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.whatsappButton,
-            sharingText && styles.buttonDisabled,
-            pressed && !sharingText && styles.whatsappButtonPressed,
-          ]}
+          loading={sharingPdf}
+        />
+        <AppButton
+          icon="logo-whatsapp"
+          label={sharingText ? 'Abriendo...' : 'Compartir texto'}
+          tone="success"
           onPress={handleShareText}
-          disabled={sharingText}
-        >
-          <Text style={styles.whatsappButtonText}>
-            {sharingText ? 'Abriendo...' : '💬  Compartir texto'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
+          loading={sharingText}
+        />
+        <AppButton
+          icon={fromNewOrder ? 'home-outline' : 'chevron-back'}
+          label={fromNewOrder ? 'Volver al inicio' : 'Volver'}
+          variant="outline"
           onPress={handleLeave}
-        >
-          <Text style={styles.secondaryButtonText}>
-            {fromNewOrder ? 'Volver al home' : 'Volver'}
-          </Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -431,4 +415,4 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.7,
   },
-});
+}));

@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
+import { ThemeSweepOverlay } from '../theme/ThemeTransition';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import LoginScreen from '../screens/LoginScreen';
@@ -12,9 +18,25 @@ import { ensurePresenceTracking } from '../services/presenceService';
 import { startProvidersListener, subscribeProviders } from '../services/providerService';
 import { subscribeTodayStatus } from '../services/todayStatusService';
 import LoadingScreen from '../components/LoadingScreen';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles, useThemeVersion } from '../theme';
 
 const Stack = createNativeStackNavigator();
+
+// Fondos de navegación (transiciones, encabezados) con los colores del modo.
+function getNavTheme() {
+  const base = COLORS.isDark ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: COLORS.accent,
+      background: COLORS.bg,
+      card: COLORS.card,
+      text: COLORS.textPrimary,
+      border: COLORS.border,
+    },
+  };
+}
 
 // La pantalla de carga se ve como mínimo este tiempo, para que llegue a verse
 // al perro saltar a buscar la pelota aunque todo cargue al toque.
@@ -38,6 +60,10 @@ function BackArrow({ navigation }) {
 
 export default function AppNavigator() {
   const [user, setUser] = useState(null);
+
+  // Al cambiar el modo se vuelve a dibujar: barra de estado y colores de la
+  // navegación. Las pantallas se rearman dentro del menú (DrawerNavigator).
+  useThemeVersion();
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [providersOk, setProvidersOk] = useState(false);
   const [statusOk, setStatusOk] = useState(false);
@@ -146,7 +172,13 @@ export default function AppNavigator() {
 
   return (
     <View style={styles.root}>
+      {/* En modo oscuro la hora y la batería van en blanco */}
+      <StatusBar style={COLORS.isDark ? 'light' : 'dark'} />
+
       {!checkingAuth && renderNavigation()}
+
+      {/* Barrido claro ↔ oscuro de izquierda a derecha, sobre toda la app */}
+      <ThemeSweepOverlay />
 
       {showLoader && (
         <Animated.View
@@ -161,7 +193,7 @@ export default function AppNavigator() {
 
   function renderNavigation() {
     return (
-      <NavigationContainer>
+      <NavigationContainer theme={getNavTheme()}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {!user ? (
             <>
@@ -189,7 +221,7 @@ export default function AppNavigator() {
   }
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   root: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -212,4 +244,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: -2,
   },
-});
+}));

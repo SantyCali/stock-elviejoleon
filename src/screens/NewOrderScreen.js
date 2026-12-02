@@ -24,8 +24,8 @@ import Toast from 'react-native-toast-message';
 import { notifyOrderFinished } from '../services/activityNotificationService';
 import { markOrderedLocally } from '../services/todayStatusService';
 import { groupByCategory, useProviderSortOrder } from '../utils/providerOrder';
-import { CategoryHeader, FlowHeader, ItemCard, PillButton, PreviewItemCard } from '../components/FlowUI';
-import { COLORS } from '../theme';
+import { AppButton, CategoryHeader, FlowHeader, ItemCard, PillButton, PreviewItemCard, ScreenBackground } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 const pedirCache = {};
 function getCachedPedir(providerId, productId) { return pedirCache[providerId]?.[productId] ?? ''; }
@@ -331,6 +331,7 @@ export default function NewOrderScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
+      <ScreenBackground />
       {/* Encabezado (diseño nuevo, como la maqueta) */}
       <FlowHeader
         icon="cart"
@@ -413,12 +414,7 @@ export default function NewOrderScreen({ route, navigation }) {
       )}
 
       <View style={{ paddingBottom: insets.bottom }}>
-        <Pressable
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-          onPress={handlePreview}
-        >
-          <Text style={styles.buttonText}>Vista previa</Text>
-        </Pressable>
+        <AppButton icon="eye-outline" label="Vista previa" onPress={handlePreview} style={styles.bottomButton} />
       </View>
 
       {/* ── Vista previa ──────────────────────────────────────────────────── */}
@@ -473,19 +469,13 @@ export default function NewOrderScreen({ route, navigation }) {
           />
 
           <View style={{ paddingBottom: insets.bottom }}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.button,
-                saving && styles.buttonDisabled,
-                pressed && !saving && styles.buttonPressed,
-              ]}
+            <AppButton
+              icon="checkmark-circle-outline"
+              label={saving ? 'Guardando...' : 'Guardar pedido'}
               onPress={handleSaveOrder}
-              disabled={saving}
-            >
-              <Text style={styles.buttonText}>
-                {saving ? 'Guardando...' : '✅  Guardar pedido'}
-              </Text>
-            </Pressable>
+              loading={saving}
+              style={styles.bottomButton}
+            />
           </View>
 
           {/* ── Popup editar valor en vista previa ─────────────────────── */}
@@ -541,7 +531,7 @@ export default function NewOrderScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     padding: 16,
@@ -615,6 +605,9 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   // Diseño nuevo (FlowUI)
+  bottomButton: {
+    marginTop: 10,
+  },
   // La pantalla ya tiene su margen (container padding 16): acá no se suma otro.
   pillsRow: {
     flexDirection: 'row',
@@ -658,7 +651,7 @@ const styles = StyleSheet.create({
   },
   categoryTitle: {
     alignSelf: 'flex-start',
-    backgroundColor: '#EDE9FE',
+    backgroundColor: COLORS.violetLight,
     borderWidth: 1,
     borderColor: '#C4B5FD',
     borderRadius: 999,
@@ -885,4 +878,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
   },
-});
+}));

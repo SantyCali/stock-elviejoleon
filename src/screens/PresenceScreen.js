@@ -11,13 +11,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { refreshPresenceNow, subscribePresence } from '../services/presenceService';
 import { STALE_PRESENCE_MS } from '../config/storeLocation';
-import { COLORS } from '../theme';
+import { ScreenBackground } from '../components/FlowUI';
+import { COLORS, themed, createThemedStyles } from '../theme';
 
-const STATUS_INFO = {
-  presente: { label: 'Presente', color: COLORS.success, bg: '#ECFDF5', border: '#6EE7B7' },
-  llegando: { label: 'Llegando', color: '#B45309', bg: '#FFFBEB', border: '#FCD34D' },
+const STATUS_INFO = themed(() => ({
+  presente: { label: 'Presente', color: COLORS.success, bg: COLORS.successBg, border: COLORS.successBorder },
+  llegando: { label: 'Llegando', color: '#B45309', bg: COLORS.accentLight, border: COLORS.accentBorder },
   ausente: { label: 'Ausente', color: COLORS.textSecondary, bg: COLORS.cardAlt, border: COLORS.border },
-};
+}));
 
 function formatRole(role) {
   if (role === 'jefe') return 'Jefe';
@@ -104,6 +105,7 @@ export default function PresenceScreen() {
 
   return (
     <View style={styles.container}>
+      <ScreenBackground />
       <FlatList
         data={people}
         keyExtractor={(item) => item.uid}
@@ -176,7 +178,7 @@ export default function PresenceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   loader: {
     flex: 1,
     justifyContent: 'center',
@@ -223,7 +225,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 14,
   },
-  refreshBoxPressed: { backgroundColor: '#FDE9C4' },
+  refreshBoxPressed: { backgroundColor: COLORS.accentMid },
   refreshText: {
     color: COLORS.accentDark,
     fontWeight: '700',
@@ -295,4 +297,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textMuted,
   },
-});
+}));

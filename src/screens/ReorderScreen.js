@@ -16,7 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
 import { saveProviderSortOrder } from '../services/providerService';
-import { COLORS } from '../theme';
+import { AppButton } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 // Pantalla "Ordenar": cambiar el orden de las categorías y de los artículos de
 // un proveedor arrastrando la manija ≡ de cada fila, al estilo Apple Music.
@@ -420,30 +421,19 @@ export default function ReorderScreen({ route, navigation }) {
       )}
 
       <View style={[styles.saveBar, { paddingBottom: 16 + insets.bottom }]}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.saveBtn,
-            (!dirty || saving) && styles.saveBtnDisabled,
-            pressed && dirty && !saving && styles.saveBtnPressed,
-          ]}
+        <AppButton
+          icon="checkmark-circle-outline"
+          label={dirty ? 'Guardar orden' : 'Sin cambios'}
           onPress={handleSave}
-          disabled={!dirty || saving}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="checkmark" size={20} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.saveBtnText}>{dirty ? 'Guardar orden' : 'Sin cambios'}</Text>
-            </>
-          )}
-        </Pressable>
+          disabled={!dirty}
+          loading={saving}
+        />
       </View>
     </GestureHandlerRootView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   flex: { flex: 1, backgroundColor: COLORS.bg },
 
   infoBanner: {
@@ -489,7 +479,7 @@ const styles = StyleSheet.create({
   },
   catRow: {
     backgroundColor: COLORS.accentLight,
-    borderColor: '#FCD34D',
+    borderColor: COLORS.accentBorder,
   },
   prodRow: {
     marginLeft: 18,
@@ -552,4 +542,4 @@ const styles = StyleSheet.create({
   saveBtnPressed: { backgroundColor: COLORS.accentDark },
   saveBtnDisabled: { backgroundColor: COLORS.border },
   saveBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-});
+}));

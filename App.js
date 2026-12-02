@@ -1,6 +1,5 @@
 import 'react-native-gesture-handler';
 import { LogBox, Platform, Text, TextInput } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 import Toast from 'react-native-toast-message';
@@ -44,7 +43,6 @@ if (Platform.OS === 'android') {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
       <AppNavigator />
       <Toast config={toastConfig} />
     </SafeAreaProvider>

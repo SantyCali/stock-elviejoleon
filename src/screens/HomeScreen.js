@@ -17,6 +17,7 @@ import { warmProductsCache } from '../services/productService';
 import { prefetchOrderPrefill } from '../services/orderPrefillService';
 import { markOrderDoneToday } from '../services/orderService';
 import {
+  getTodayStatus,
   markOrderedLocally,
   subscribeTodayStatus,
 } from '../services/todayStatusService';
@@ -28,7 +29,21 @@ import { savePushToken } from '../services/pushTokenService';
 import { getCurrentUser } from '../services/authService';
 import { getTodayLabel, getTodayName } from '../utils/dates';
 import { isProviderDueToday } from '../utils/frequency';
-import { COLORS } from '../theme';
+import { AppButton, InfoChip, PageTitle, ScreenBackground, SectionTitle } from '../components/FlowUI';
+import { COLORS, themed, createThemedStyles } from '../theme';
+
+// Colores de cada estado del proveedor en el Inicio.
+const STATUS = themed(() => ({
+  done: { color: '#16a34a', bg: COLORS.successLight, text: COLORS.successText, label: 'Pedido hecho', chipIcon: 'checkmark', statusIcon: 'checkmark' },
+  stock: { color: '#DB2777', bg: COLORS.pinkLight, text: COLORS.pinkText, label: 'Stock cargado', chipIcon: 'cube-outline', statusIcon: 'cube' },
+  pending: { color: COLORS.accent, bg: COLORS.accentLight, text: COLORS.accentDark, label: 'Pedido pendiente', chipIcon: 'time-outline', statusIcon: 'time' },
+  unknown: { color: COLORS.border, bg: COLORS.borderLight, text: COLORS.textSecondary, label: null, chipIcon: null, statusIcon: null },
+}));
+
+function capitalize(text) {
+  const s = String(text || '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 function normalizeDayName(day) {
   return String(day || '')
@@ -41,9 +56,11 @@ function normalizeDayName(day) {
 export default function HomeScreen({ navigation }) {
   const [providers, setProviders] = useState(() => getCachedProviders() || []);
   const [providersReady, setProvidersReady] = useState(() => !!getCachedProviders());
-  const [orderedIds, setOrderedIds] = useState(() => new Set());
-  const [stockedIds, setStockedIds] = useState(() => new Set());
-  const [statusReady, setStatusReady] = useState(false);
+  // Arranca con lo que ya está en memoria: al volver a armarse la pantalla
+  // (por ejemplo al cambiar a modo oscuro) los tildes aparecen de una.
+  const [orderedIds, setOrderedIds] = useState(() => getTodayStatus().ordered);
+  const [stockedIds, setStockedIds] = useState(() => getTodayStatus().stocked);
+  const [statusReady, setStatusReady] = useState(() => getTodayStatus().ready);
   const [bellVisible, setBellVisible] = useState(false);
 
   const todayName = getTodayName();
@@ -235,28 +252,36 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <Text style={styles.title}>Pedidos del negocio</Text>
-        <View style={styles.dateBadge}>
-          <Text style={styles.dateBadgeText}>{todayLabel}</Text>
-        </View>
-      </View>
+      <ScreenBackground />
 
-      <Pressable
-        style={({ pressed }) => [
-          styles.providersButton,
-          pressed && styles.providersButtonPressed,
-        ]}
+      {/* Diseño nuevo (maqueta del usuario) */}
+      <PageTitle
+        icon="cube-outline"
+        title="Pedidos del negocio"
+        subtitle="Controlá y seguí los pedidos a proveedores"
+        below={
+          <InfoChip icon="calendar-outline" label={todayLabel} style={styles.dateChip} />
+        }
+        style={styles.pageTitle}
+      />
+
+      <AppButton
+        icon="list"
+        label="Ver todos los proveedores"
         onPress={() => navigation.navigate('ProvidersList')}
-      >
-        <Text style={styles.providersButtonText}>Ver todos los proveedores</Text>
-      </Pressable>
+        style={styles.providersButtonSpacing}
+      />
 
-      <Text style={styles.sectionLabel}>
-        {providersToday.length > 0
-          ? `${providersToday.length} proveedor${providersToday.length !== 1 ? 'es' : ''} hoy`
-          : 'Proveedores de hoy'}
-      </Text>
+      <SectionTitle
+        icon="storefront-outline"
+        title="Proveedores hoy"
+        count={
+          providersToday.length > 0
+            ? `${providersToday.length} proveedor${providersToday.length !== 1 ? 'es' : ''}`
+            : null
+        }
+        style={styles.sectionTitle}
+      />
 
       <FlatList
         data={providersToday}
@@ -276,6 +301,12 @@ export default function HomeScreen({ navigation }) {
           const done = statusReady ? orderedIds.has(item.id) : null;
           const stockLoaded = stockedIds.has(item.id);
           const showPink = stockLoaded && done !== true;
+          // Un solo "tono" por estado para la barra, el ícono, el chip y el círculo.
+          const tone =
+            done === true ? STATUS.done
+              : showPink ? STATUS.stock
+                : done === false ? STATUS.pending
+                  : STATUS.unknown;
           return (
             <Pressable
               style={({ pressed }) => [
@@ -285,24 +316,14 @@ export default function HomeScreen({ navigation }) {
               ]}
               onPress={() => navigation.navigate('Provider', { provider: item })}
             >
-              <View style={[
-                styles.cardAccent,
-                done === true && styles.cardAccentDone,
-                showPink && styles.cardAccentStock,
-              ]} />
+              <View style={[styles.cardAccent, { backgroundColor: tone.color }]} />
+
+              <View style={[styles.cardIcon, { backgroundColor: tone.bg }]}>
+                <Ionicons name="storefront-outline" size={22} color={tone.color} />
+              </View>
+
               <View style={styles.cardBody}>
-                <View style={styles.cardTitleRow}>
-                  <Text style={styles.cardTitle}>{item.name}</Text>
-                  {done === true && (
-                    <Ionicons name="checkmark-circle" size={18} color="#16a34a" />
-                  )}
-                  {showPink && (
-                    <Ionicons name="cube-outline" size={18} color="#BE185D" />
-                  )}
-                  {done === false && !showPink && (
-                    <Ionicons name="time-outline" size={18} color={COLORS.accent} />
-                  )}
-                </View>
+                <Text style={styles.cardTitle}>{item.name}</Text>
 
                 {!!item.alias?.length && (
                   <Text style={styles.cardText}>
@@ -311,17 +332,27 @@ export default function HomeScreen({ navigation }) {
                 )}
 
                 <View style={styles.cardFooter}>
-                  <Text style={styles.cardChip}>{item.frequency}</Text>
-                  {done === true && (
-                    <Text style={[styles.cardChip, styles.cardChipDone]}>Pedido hecho ✓</Text>
+                  {!!item.frequency && (
+                    <InfoChip
+                      icon="calendar-outline"
+                      label={capitalize(item.frequency)}
+                      color={COLORS.textSecondary}
+                      bg={COLORS.borderLight}
+                    />
                   )}
-                  {showPink && (
-                    <Text style={[styles.cardChip, styles.cardChipStock]}>Stock cargado</Text>
-                  )}
-                  {done === false && !showPink && (
-                    <Text style={[styles.cardChip, styles.cardChipPending]}>Pedido pendiente</Text>
+                  {!!tone.label && (
+                    <InfoChip icon={tone.chipIcon} label={tone.label} color={tone.text} bg={tone.bg} />
                   )}
                 </View>
+              </View>
+
+              <View style={styles.cardRight}>
+                {!!tone.statusIcon && (
+                  <View style={[styles.statusCircle, { backgroundColor: tone.color }]}>
+                    <Ionicons name={tone.statusIcon} size={18} color="#fff" />
+                  </View>
+                )}
+                <Ionicons name="chevron-forward" size={20} color={COLORS.textMuted} />
               </View>
             </Pressable>
           );
@@ -419,7 +450,7 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   loaderContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -527,9 +558,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
+    experimental_backgroundImage: 'linear-gradient(to bottom, #FFAE45, #EE7A0C)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 10px rgba(238,122,12,0.45)',
   },
   menuBtnPressed: {
     backgroundColor: COLORS.accentDark,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #F59A2E, #D86608)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 5px rgba(238,122,12,0.4)',
   },
 
   // Hamburguesa — iOS
@@ -540,31 +575,54 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.45,
     shadowRadius: 8,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #FFAE45, #EE7A0C)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 10px rgba(238,122,12,0.45)',
   },
   menuBtnIosPressed: {
     backgroundColor: COLORS.accentDark,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #F59A2E, #D86608)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 5px rgba(238,122,12,0.4)',
+  },
+
+  // ── Diseño nuevo ───────────────────────────────────────────────────────────
+  pageTitle: {
+    marginTop: 4,
+    marginBottom: 18,
+  },
+  dateChip: {
+    marginTop: 8,
+  },
+  sectionTitle: {
+    marginBottom: 12,
+  },
+
+  providersButtonSpacing: {
+    marginBottom: 22,
   },
 
   // ── Lista ──────────────────────────────────────────────────────────────────
   providersButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
     backgroundColor: COLORS.accent,
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 16,
+    borderRadius: 18,
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 22,
     shadowColor: COLORS.accentDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 6,
   },
   providersButtonPressed: {
     backgroundColor: COLORS.accentDark,
   },
   providersButtonText: {
     color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
+    fontWeight: '800',
+    fontSize: 16,
   },
   sectionLabel: {
     fontSize: 13,
@@ -581,21 +639,44 @@ const styles = StyleSheet.create({
   // Tarjeta proveedor
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: 16,
+    borderRadius: 18,
     marginBottom: 12,
     flexDirection: 'row',
+    alignItems: 'center',
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  cardIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 12,
+  },
+  cardRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingRight: 12,
+  },
+  statusCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardPressed: {
     opacity: 0.85,
   },
   cardAccent: {
     width: 5,
+    alignSelf: 'stretch',
     backgroundColor: COLORS.accent,
   },
   cardAccentDone: {
@@ -605,11 +686,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F472B6',
   },
   cardStockBg: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
   },
   cardBody: {
     flex: 1,
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
   },
   cardTitleRow: {
     flexDirection: 'row',
@@ -621,8 +703,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     color: COLORS.textPrimary,
-    flex: 1,
-    marginRight: 8,
+    marginBottom: 2,
   },
   cardText: {
     color: COLORS.textSecondary,
@@ -632,7 +713,7 @@ const styles = StyleSheet.create({
   cardFooter: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 4,
+    marginTop: 6,
     flexWrap: 'wrap',
   },
   cardChip: {
@@ -645,16 +726,16 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   cardChipDone: {
-    backgroundColor: '#DCFCE7',
-    color: '#166534',
+    backgroundColor: COLORS.successLight,
+    color: COLORS.successText,
   },
   cardChipPending: {
     backgroundColor: COLORS.accentLight,
     color: COLORS.accentDark,
   },
   cardChipStock: {
-    backgroundColor: '#FCE7F3',
-    color: '#BE185D',
+    backgroundColor: COLORS.pinkLight,
+    color: COLORS.pinkText,
   },
   emptyBox: {
     backgroundColor: COLORS.card,
@@ -768,12 +849,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: COLORS.successLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   markDoneBtnPressed: {
-    backgroundColor: '#BBF7D0',
+    backgroundColor: COLORS.successBorder,
   },
   modalFooter: {
     marginTop: 4,
@@ -799,4 +880,4 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 14,
   },
-});
+}));

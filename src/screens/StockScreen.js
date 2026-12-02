@@ -33,8 +33,8 @@ import { notifyStockLoaded } from '../services/activityNotificationService';
 import { markStockedLocally } from '../services/todayStatusService';
 import { invalidateOrderPrefill } from '../services/orderPrefillService';
 import { groupByCategory, useProviderSortOrder } from '../utils/providerOrder';
-import { CategoryHeader, FlowHeader, IconButton, ItemCard, PillButton, PreviewItemCard } from '../components/FlowUI';
-import { COLORS } from '../theme';
+import { AppButton, CategoryHeader, FlowHeader, IconButton, ItemCard, PillButton, PreviewItemCard, ScreenBackground } from '../components/FlowUI';
+import { COLORS, createThemedStyles } from '../theme';
 
 // Persiste los valores HAY durante la sesión de la app, sobrevive a la navegación.
 // Solo se limpia con el botón "Borrar pedido" o al guardar exitosamente.
@@ -516,6 +516,7 @@ export default function StockScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
+      <ScreenBackground />
       {/* Encabezado (diseño nuevo, como la maqueta) */}
       <FlowHeader
         icon="storefront"
@@ -603,7 +604,7 @@ export default function StockScreen({ route, navigation }) {
                       <IconButton
                         icon="trash-outline"
                         color={COLORS.danger}
-                        tint="#FEF2F2"
+                        tint={COLORS.dangerBg}
                         onPress={() => confirmDeleteProduct(product)}
                         loading={deletingId === product.id}
                       />
@@ -618,12 +619,7 @@ export default function StockScreen({ route, navigation }) {
 
       {/* Botón vista previa */}
       <View style={{ paddingBottom: insets.bottom }}>
-        <Pressable
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-          onPress={handlePreview}
-        >
-          <Text style={styles.buttonText}>Vista previa</Text>
-        </Pressable>
+        <AppButton icon="eye-outline" label="Vista previa" onPress={handlePreview} style={styles.bottomButton} />
       </View>
 
       {/* ── Modal: agregar artículo (grande, 82%) ──────────────────────────── */}
@@ -1038,19 +1034,13 @@ export default function StockScreen({ route, navigation }) {
           />
 
           <View style={{ paddingBottom: insets.bottom }}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.button,
-                saving && styles.buttonDisabled,
-                pressed && !saving && styles.buttonPressed,
-              ]}
+            <AppButton
+              icon="save-outline"
+              label={saving ? 'Guardando...' : 'Guardar stock'}
               onPress={handleSaveStock}
-              disabled={saving}
-            >
-              <Text style={styles.buttonText}>
-                {saving ? 'Guardando...' : '💾  Guardar stock'}
-              </Text>
-            </Pressable>
+              loading={saving}
+              style={styles.bottomButton}
+            />
           </View>
 
           {/* ── Popup editar valor en vista previa ─────────────────────── */}
@@ -1171,7 +1161,7 @@ export default function StockScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     padding: 16,
@@ -1245,6 +1235,9 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   // Diseño nuevo (FlowUI)
+  bottomButton: {
+    marginTop: 10,
+  },
   // La pantalla ya tiene su margen (container padding 16): acá no se suma otro.
   pillsRow: {
     flexDirection: 'row',
@@ -1288,7 +1281,7 @@ const styles = StyleSheet.create({
   },
   categoryTitle: {
     alignSelf: 'flex-start',
-    backgroundColor: '#EDE9FE',
+    backgroundColor: COLORS.violetLight,
     borderWidth: 1,
     borderColor: '#C4B5FD',
     borderRadius: 999,
@@ -1356,7 +1349,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentLight,
   },
   deleteBtnPressed: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
   },
   moveBtnPressed: {
     backgroundColor: COLORS.borderLight,
@@ -1415,7 +1408,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   clearButtonPressed: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
   },
   clearButtonText: {
     color: COLORS.danger,
@@ -1545,7 +1538,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   removeBtnPressed: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
     borderColor: '#EF4444',
   },
   removeBtnText: {
@@ -1777,4 +1770,4 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
     backgroundColor: COLORS.accentLight,
   },
-});
+}));

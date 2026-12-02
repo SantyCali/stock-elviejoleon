@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { groupByCategory, ORDER_ITEM_FIELDS, useProviderSortOrder } from '../utils/providerOrder';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 function formatCreatedAt(createdAt) {
   if (!createdAt) return 'Sin fecha';
@@ -115,7 +115,7 @@ export default function OrderDetailScreen({ route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -290,4 +290,4 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.accentDark,
   },
-});
+}));

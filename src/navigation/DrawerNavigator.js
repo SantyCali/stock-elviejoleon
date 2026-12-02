@@ -25,6 +25,7 @@ import EditStockScreen from '../screens/EditStockScreen';
 import PresenceScreen from '../screens/PresenceScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import ReorderScreen from '../screens/ReorderScreen';
+import ThemeSwitch from '../components/ThemeSwitch';
 
 import {
   getCurrentUser,
@@ -32,7 +33,7 @@ import {
   subscribeUserProfile,
 } from '../services/authService';
 import { stopPresenceTracking } from '../services/presenceService';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles, useThemeVersion } from '../theme';
 
 const Drawer = createDrawerNavigator();
 const Stack = createNativeStackNavigator();
@@ -41,10 +42,16 @@ const Stack = createNativeStackNavigator();
 
 function AppStack({ navigation: drawerNav }) {
   const openDrawer = () => drawerNav.openDrawer();
+  // Al cambiar el modo, la pila se vuelve a armar (key nueva) para que las
+  // pantallas tomen los colores nuevos. Arranca desde el mismo estado de
+  // navegación (lo guarda el menú), así que se queda en la misma pantalla.
+  const themeVersion = useThemeVersion();
 
   return (
+    <View style={styles.stackRoot}>
     <Stack.Navigator
-      screenOptions={({ navigation }) => ({
+      key={`stack-${themeVersion}`}
+      screenOptions={({ navigation, route }) => ({
         headerTitleAlign: 'center',
         contentStyle: { backgroundColor: COLORS.bg },
         // En Android las pantallas entran deslizándose de costado como en
@@ -59,8 +66,11 @@ function AppStack({ navigation: drawerNav }) {
         headerStyle: { backgroundColor: COLORS.card },
         headerTitleStyle: { fontWeight: '800', color: COLORS.textPrimary },
         headerBackVisible: false,
+        // Flechita solo si hay una pantalla atrás en la pila. canGoBack() da
+        // "sí" también con el menú abierto (volver lo cierra) y en el Inicio
+        // aparecía una flecha de más.
         headerLeft: () =>
-          navigation.canGoBack() ? (
+          navigation.getState()?.routes?.[0]?.key !== route.key ? (
             Platform.OS === 'ios' ? (
               <Pressable
                 onPress={() => navigation.goBack()}
@@ -100,7 +110,17 @@ function AppStack({ navigation: drawerNav }) {
         <Stack.Screen
           name="Inicio"
           component={HomeScreen}
-          options={{ title: 'El Viejo León' }}
+          options={{
+            title: 'El Viejo León',
+            // Como en la maqueta: el león y el nombre arriba a la izquierda.
+            headerTitleAlign: 'left',
+            headerTitle: () => (
+              <View style={styles.homeBrand}>
+                <Text style={styles.homeBrandLogo}>🦁</Text>
+                <Text style={styles.homeBrandText}>El Viejo León</Text>
+              </View>
+            ),
+          }}
         />
         <Stack.Screen
           name="Historial"
@@ -198,7 +218,37 @@ function AppStack({ navigation: drawerNav }) {
           options={{ title: 'Ordenar', gestureEnabled: false }}
         />
     </Stack.Navigator>
+    </View>
   );
+}
+
+// ── Ítem del menú ─────────────────────────────────────────────────────────────
+//
+// Colores fijos del tema. Antes cada ítem animaba su fondo, borde y texto
+// cuadro por cuadro al cambiar de modo (unas 20 animaciones a la vez) y eso
+// trababa el efecto; ahora el barrido pasa por encima del menú y los colores
+// cambian debajo, de una.
+
+const MENU_VARIANT_STYLES = {
+  plain: [],
+  stock: ['itemStock'],
+  presence: ['itemPresence'],
+  notif: ['itemNotif'],
+};
+
+function MenuItem({ icon, label, onPress, variant = 'plain', right, style }) {
+  const extra = (MENU_VARIANT_STYLES[variant] || []).map((key) => styles[key]);
+
+  const content = (pressed) => (
+    <View style={[styles.item, ...extra, pressed && styles.itemPressedFade, style]}>
+      <Text style={styles.itemIcon}>{icon}</Text>
+      <Text style={[styles.itemText, right && styles.themeItemText]}>{label}</Text>
+      {right}
+    </View>
+  );
+
+  if (!onPress) return content(false);
+  return <Pressable onPress={onPress}>{({ pressed }) => content(pressed)}</Pressable>;
 }
 
 // ── Contenido del drawer ──────────────────────────────────────────────────────
@@ -207,6 +257,8 @@ const SANTI_EMAIL = 'santipiedrabuena@gmail.com';
 
 function CustomDrawerContent(props) {
   const [profile, setProfile] = useState(null);
+  useThemeVersion();
+
 
   // Email is available synchronously — drawer only renders when user is authenticated
   const currentUserEmail = getCurrentUser()?.email || '';
@@ -241,6 +293,7 @@ function CustomDrawerContent(props) {
   }
 
   return (
+    <View style={[styles.drawerRoot, styles.drawerBg]}>
     <DrawerContentScrollView
       {...props}
       contentContainerStyle={styles.drawerContainer}
@@ -278,79 +331,42 @@ function CustomDrawerContent(props) {
         </View>
 
         <View style={styles.menuSection}>
-          <Pressable
-            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-            onPress={() => goTo('Inicio')}
-          >
-            <Text style={styles.itemIcon}>🏠</Text>
-            <Text style={styles.itemText}>Inicio</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-            onPress={() => goTo('Historial')}
-          >
-            <Text style={styles.itemIcon}>📋</Text>
-            <Text style={styles.itemText}>Historial</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.item, styles.itemStock, pressed && styles.itemStockPressed]}
-            onPress={() => goTo('StockHistory')}
-          >
-            <Text style={styles.itemIcon}>📦</Text>
-            <Text style={styles.itemText}>Historial de stock</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.item, styles.itemPresence, pressed && styles.itemPresencePressed]}
-            onPress={() => goTo('Presence')}
-          >
-            <Text style={styles.itemIcon}>🧑‍🤝‍🧑</Text>
-            <Text style={styles.itemText}>Quién está en el negocio</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-            onPress={() => goTo('ChangePassword')}
-          >
-            <Text style={styles.itemIcon}>🔑</Text>
-            <Text style={styles.itemText}>Cambiar contraseña</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-            onPress={() => goTo('Settings')}
-          >
-            <Text style={styles.itemIcon}>⚙️</Text>
-            <Text style={styles.itemText}>Configuración</Text>
-          </Pressable>
-
+          <MenuItem icon="🏠" label="Inicio" onPress={() => goTo('Inicio')} />
+          <MenuItem icon="📋" label="Historial" onPress={() => goTo('Historial')} />
+          <MenuItem icon="📦" label="Historial de stock" variant="stock" onPress={() => goTo('StockHistory')} />
+          <MenuItem icon="🧑‍🤝‍🧑" label="Quién está en el negocio" variant="presence" onPress={() => goTo('Presence')} />
+          <MenuItem icon="🔑" label="Cambiar contraseña" onPress={() => goTo('ChangePassword')} />
+          <MenuItem icon="⚙️" label="Configuración" onPress={() => goTo('Settings')} />
+          <MenuItem
+            icon={COLORS.isDark ? '🌙' : '☀️'}
+            label="Modo oscuro"
+            style={styles.themeItem}
+            right={<ThemeSwitch />}
+          />
           {isSanti && (
-            <Pressable
-              style={({ pressed }) => [styles.item, styles.itemNotif, pressed && styles.itemNotifPressed]}
-              onPress={() => goTo('SendNotification')}
-            >
-              <Text style={styles.itemIcon}>📣</Text>
-              <Text style={styles.itemText}>Enviar notificación</Text>
-            </Pressable>
+            <MenuItem icon="📣" label="Enviar notificación" variant="notif" onPress={() => goTo('SendNotification')} />
           )}
         </View>
       </View>
 
-      <Pressable
-        style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutButtonPressed]}
-        onPress={handleLogout}
-      >
-        <Text style={styles.logoutButtonText}>Cerrar sesión</Text>
+      <Pressable onPress={handleLogout}>
+        {({ pressed }) => (
+          <View style={[styles.logoutButton, pressed && styles.logoutButtonPressed]}>
+            <Text style={styles.logoutButtonText}>Cerrar sesión</Text>
+          </View>
+        )}
       </Pressable>
     </DrawerContentScrollView>
+    </View>
   );
 }
 
 // ── DrawerNavigator ───────────────────────────────────────────────────────────
 
 export default function DrawerNavigator() {
+  // Vuelve a dibujarse al cambiar el modo (colores del menú y la escena).
+  useThemeVersion();
+
   return (
     <Drawer.Navigator
       drawerContent={(props) => <CustomDrawerContent {...props} />}
@@ -359,6 +375,7 @@ export default function DrawerNavigator() {
         drawerPosition: 'right',
         drawerType: 'slide',
         sceneStyle: { backgroundColor: COLORS.bg },
+        drawerStyle: { backgroundColor: COLORS.bg },
       }}
     >
       <Drawer.Screen name="App" component={AppStack} />
@@ -368,7 +385,28 @@ export default function DrawerNavigator() {
 
 // ── Estilos ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
+  stackRoot: { flex: 1 },
+  itemBordered: { borderWidth: 1.5 },
+  itemPressedFade: { opacity: 0.7 },
+  drawerRoot: { flex: 1 },
+  drawerBg: { backgroundColor: COLORS.bg },
+
+  // Logo del Inicio
+  homeBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  homeBrandLogo: {
+    fontSize: 28,
+  },
+  homeBrandText: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+
   // Back button — Android
   backBtn: {
     width: 38,
@@ -425,9 +463,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 8,
     marginTop: 4,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #FFAE45, #EE7A0C)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 10px rgba(238,122,12,0.45)',
   },
   menuBtnPressed: {
     backgroundColor: COLORS.accentDark,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #F59A2E, #D86608)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 5px rgba(238,122,12,0.4)',
   },
 
   // Menu button — iOS liquid glass (naranja con brillo)
@@ -445,9 +487,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.45,
     shadowRadius: 8,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #FFAE45, #EE7A0C)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 10px rgba(238,122,12,0.45)',
   },
   menuBtnIosPressed: {
     backgroundColor: COLORS.accentDark,
+    experimental_backgroundImage: 'linear-gradient(to bottom, #F59A2E, #D86608)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 5px rgba(238,122,12,0.4)',
   },
   menuBtnIosInner: {
     width: 36,
@@ -537,20 +583,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentLight,
   },
   itemStock: {
-    backgroundColor: '#FFF5FA',
+    backgroundColor: COLORS.pinkBg,
     borderWidth: 1.5,
     borderColor: '#F472B6',
   },
   itemStockPressed: {
-    backgroundColor: '#FCE7F3',
+    backgroundColor: COLORS.pinkLight,
   },
   itemPresence: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: COLORS.successBg,
     borderWidth: 1.5,
     borderColor: COLORS.success,
   },
   itemPresencePressed: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: COLORS.successLight,
   },
   itemNotif: {
     backgroundColor: COLORS.accentLight,
@@ -569,10 +615,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
+  themeItem: {
+    paddingVertical: 9,
+  },
+  themeItemText: {
+    flex: 1,
+  },
   logoutButton: {
     marginHorizontal: 16,
     marginBottom: 20,
-    backgroundColor: COLORS.textPrimary,
+    // En oscuro el color del texto es claro: no sirve de fondo con letra blanca.
+    backgroundColor: COLORS.isDark ? COLORS.cardAlt : COLORS.textPrimary,
+    borderWidth: 1,
+    borderColor: COLORS.isDark ? COLORS.border : COLORS.textPrimary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
@@ -585,4 +640,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 15,
   },
-});
+}));

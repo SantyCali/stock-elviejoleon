@@ -17,7 +17,7 @@ import {
   createProduct,
   getCategoriesByProvider,
 } from '../services/productAdminService';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 export default function AddProductScreen({ route, navigation }) {
   const { provider } = route.params;
@@ -328,7 +328,7 @@ export default function AddProductScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   removeButtonPressed: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
     borderColor: '#EF4444',
   },
   removeButtonText: {
@@ -596,4 +596,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
   },
-});
+}));

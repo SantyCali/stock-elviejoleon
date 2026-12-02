@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 // Pantalla de carga: el dueño le tira la pelota al perro, el perro salta, la
 // agarra, se la lleva de vuelta y vuelve corriendo a su lugar. Todo está hecho
@@ -283,7 +283,7 @@ const DOG_LEFT = 190;
 const DOG_TOP = GROUND_Y - 50;
 const LEG_LEN = 15;
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   container: {
     flex: 1,
     alignItems: 'center',
@@ -596,4 +596,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
-});
+}));

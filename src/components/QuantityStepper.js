@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme';
+import { COLORS, createThemedStyles } from '../theme';
 
 // Campo de cantidad con botones − y + al costado (estilo de la maqueta).
 //
@@ -94,7 +94,7 @@ export default function QuantityStepper({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   minusBtn: {
-    backgroundColor: '#EEF0F3',
+    backgroundColor: COLORS.borderLight,
   },
   minusBtnPressed: {
     backgroundColor: COLORS.border,
@@ -150,4 +150,4 @@ const styles = StyleSheet.create({
   stepBtnDisabled: {
     opacity: 0.45,
   },
-});
+}));
